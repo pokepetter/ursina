@@ -26,6 +26,7 @@ def play(track_name, fade_out_duration=2, start=0, volume=1, track_group:Literal
 
     if track_group == 'music':
         if track_name == current_music_track:
+            print('error: music system is trying to play currently playing track')
             return
 
         prev_music_track = current_music_track
