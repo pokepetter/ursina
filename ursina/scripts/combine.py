@@ -26,8 +26,14 @@ def combine(combine_parent, analyze=False, auto_destroy=True, ignore=[], ignore_
             if not hasattr(e, 'model') or e.model == None or e.scripts or e.eternal:
                 continue
             if not hasattr(e.model, 'vertices') or not e.model.vertices:
+                # print('combine: not vertex data, loading mesh with same name and getting them from there.')
                 e.model = load_model(e.model.name, use_deepcopy=True)
                 e.origin = e.origin
+                if not e.model:
+                    continue
+                if not hasattr(e.model, 'vertices'):
+                    print('no model with vertex data found for:', e.model.name)
+                    continue
             if not e.model:
                 continue
 
