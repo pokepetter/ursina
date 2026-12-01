@@ -4,12 +4,16 @@ from panda3d.core import WindowProperties, loadPrcFileData
 from screeninfo import get_monitors
 
 from ursina import application, color, input_handler
+from ursina.scripts.property_generator import generate_properties_for_class
 from ursina.scene import instance as scene  # for toggling collider visibility
 from ursina.string_utilities import print_info, print_warning
 from ursina.vec2 import Vec2
 from ursina.shaders.text_with_shadows_shader import text_with_shadows_shader
 
+import ctypes
+import ctypes.util
 
+@generate_properties_for_class()
 class Window(WindowProperties):
 
     def _ready(self, title, icon, borderless, fullscreen, size, forced_aspect_ratio, position, vsync, editor_ui_enabled, window_type, render_mode):
@@ -78,6 +82,7 @@ class Window(WindowProperties):
         self.top = Vec2(0, .5)
         self.bottom = Vec2(0, -.5)
         self.center = Vec2(0, 0)
+        self._fullscreen = fullscreen
 
 
     def apply_settings(self):
@@ -344,7 +349,7 @@ class Window(WindowProperties):
         for e in [e for e in scene.entities if e.model or e.collider]:
             e.show_collider = False
 
-        for e in [e for e in scene.entities if e.model and e.alpha]:
+        for e in [e for e in scene.entities if e.model and e.color and e.alpha]:
             e.show_normals = False
 
         if value == 'wireframe':
@@ -386,22 +391,12 @@ class Window(WindowProperties):
         application.paused = self.editor_camera.enabled
 
 
-    @property
-    def title(self):
-        return self._title
-
-    @title.setter
-    def title(self, value):
+    def title_setter(self, value):
         self._title = value
         loadPrcFileData('', f'window-title {value}')
 
 
-    @property
-    def icon(self):
-        return self._icon
-
-    @icon.setter
-    def icon(self, value):
+    def icon_setter(self, value):
         self._icon = value
         self.setIconFilename(value)
 
@@ -456,12 +451,7 @@ class Window(WindowProperties):
         #     print_warning('failed to set fullscreen', value)
         #     pass'
 
-    @property
-    def always_on_top(self):
-        return self._always_on_top
-
-    @always_on_top.setter
-    def always_on_top(self, value):
+    def always_on_top_setter(self, value):
         if value:
             self.setZOrder(WindowProperties.Z_top)
             if sys.platform == "linux":
@@ -480,12 +470,8 @@ class Window(WindowProperties):
         else:
             self.clearZOrder()
 
-    @property
-    def color(self):
-        return self._color
 
-    @color.setter
-    def color(self, value):
+    def color_setter(self, value):
         self._color = value
         if application.window_type == 'none':
             return
@@ -493,29 +479,71 @@ class Window(WindowProperties):
         base.camNode.get_display_region(0).get_window().set_clear_color(value)
 
 
-    @property
-    def vsync(self):
-        return self._vsync
+    def vsync_setter(self, interval):
+        self._vsync = interval
+        if sys.platform.startswith("win"):
+            opengl32 = ctypes.windll.opengl32
+            wglGetProcAddress = opengl32.wglGetProcAddress
+            wglGetProcAddress.restype = ctypes.c_void_p
+            wglGetProcAddress.argtypes = [ctypes.c_char_p]
 
-    @vsync.setter
-    def vsync(self, value):
-        self._vsync = value
-        if not 'base' in sys.modules:     # set vsync/framerate before window opened
-            if value is True or value is False:
-                loadPrcFileData('', f'sync-video {value}')
-            elif isinstance(value, int):
-                loadPrcFileData('', 'clock-mode limited')
-                loadPrcFileData('', f'clock-frame-rate {value}')
-        else:
-            from panda3d.core import ClockObject  # set vsync/framerate in runtime
-            if value is True:
-                globalClock.setMode(ClockObject.MNormal)
-            elif value is False:
-                print_warning('error: disabling vsync during runtime is not yet implemented')
+            addr = wglGetProcAddress(b"wglSwapIntervalEXT")
+            if not addr:
+                return False
 
-            elif isinstance(value, int | float | complex):
-                globalClock.setMode(ClockObject.MLimited)
-                globalClock.setFrameRate(int(value))
+            wglSwapIntervalEXT = ctypes.WINFUNCTYPE(ctypes.c_int, ctypes.c_int)(addr)
+            return bool(wglSwapIntervalEXT(interval))
+
+        elif sys.platform.startswith("linux"):
+            # 1. Try Wayland / EGL first if an EGL context is active
+            egl_path = ctypes.util.find_library("EGL")
+            if egl_path:
+                try:
+                    libegl = ctypes.CDLL(egl_path)
+                    eglGetCurrentDisplay = libegl.eglGetCurrentDisplay
+                    eglGetCurrentDisplay.restype = ctypes.c_void_p
+                    display = eglGetCurrentDisplay()
+
+                    # EGL_NO_DISPLAY is 0 (NULL)
+                    if display:
+                        eglSwapInterval = libegl.eglSwapInterval
+                        eglSwapInterval.argtypes = [ctypes.c_void_p, ctypes.c_int]
+                        eglSwapInterval.restype = ctypes.c_uint
+                        if eglSwapInterval(display, interval):
+                            return True
+                except Exception:
+                    pass
+
+            # 2. Fall back to X11 / GLX
+            gl_path = ctypes.util.find_library("GL") or "libGL.so.1"
+            libgl = ctypes.CDLL(gl_path)
+
+            glXGetProcAddress = libgl.glXGetProcAddressARB
+            glXGetProcAddress.restype = ctypes.c_void_p
+            glXGetProcAddress.argtypes = [ctypes.c_char_p]
+
+            # GLX_EXT_swap_control (NVIDIA / modern Mesa)
+            addr = glXGetProcAddress(b"glXSwapIntervalEXT")
+            if addr:
+                glXGetCurrentDisplay = libgl.glXGetCurrentDisplay
+                glXGetCurrentDisplay.restype = ctypes.c_void_p
+                glXGetCurrentDrawable = libgl.glXGetCurrentDrawable
+                glXGetCurrentDrawable.restype = ctypes.c_ulong
+
+                display = glXGetCurrentDisplay()
+                drawable = glXGetCurrentDrawable()
+                if display and drawable:
+                    func = ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_ulong, ctypes.c_int)(addr)
+                    func(display, drawable, interval)
+                    return True
+
+            # GLX_MESA_swap_control (older Intel / AMD Mesa fallback)
+            addr_mesa = glXGetProcAddress(b"glXSwapIntervalMESA")
+            if addr_mesa:
+                func_mesa = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_uint)(addr_mesa)
+                return func_mesa(interval) == 0
+
+            return False
 
 
 instance = Window()
@@ -533,7 +561,7 @@ if __name__ == '__main__':
         # fullscreen=True,
         # show_ursina_splash=True,
         # development_mode=False,
-        vsync = False,
+        # vsync = False,
         )
     # button_list = ButtonList(
     #     {
@@ -591,7 +619,8 @@ if __name__ == '__main__':
                 if not e.eternal:
                     print(e.name)
 
-
+        if key == 'v':
+            window.vsync = not window.vsync
     # window.borderless = False
     # window.fullscreen = True
 
@@ -608,7 +637,7 @@ if __name__ == '__main__':
     # window.fps_counter.enabled = False
     # window.cog_button.enabled = False
     # window.position =(0,837)
-    window.color =color.white
+    # window.color = color.white
 
     # camera.orthographic = True
     # camera.fov = 2
