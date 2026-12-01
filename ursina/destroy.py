@@ -21,8 +21,8 @@ def destroy(entity, delay=0, unscaled=True, ignore_paused=False, force_destroy=F
 
 def _destroy(entity, force_destroy=False):
     # from ursina import camera
-    # if not entity or entity == camera:
-    #     return
+    if not entity:
+        return
 
     if entity.eternal and not force_destroy:
         return

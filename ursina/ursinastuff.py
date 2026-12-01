@@ -140,7 +140,7 @@ def print_on_screen(text, position=(0,0), origin=(-.5,.5), scale=1, duration=1, 
     from ursina.text import Text
     from ursina import destroy
     text_entity = Text(text=text, position=position, origin=origin, scale=scale, color=color)
-    destroy(text_entity, delay=duration)
+    destroy(text_entity, delay=duration, ignore_paused=True)
 
 
 import traceback
