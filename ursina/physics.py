@@ -117,7 +117,6 @@ def raycast(origin, direction: Vec3 = Vec3(0, 0, 1), distance=9999,
         return hit
 
     if not hit:
-        print('hit nothing')
         return HitInfo(hit=False)
 
     from panda3d.core import NodePath
