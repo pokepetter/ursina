@@ -18,7 +18,12 @@ imported_meshes = dict()
 blender_scenes = dict()
 # folders = (application.asset_folder, )
 
-def load_model(name, folder=None, file_types=('.bam', '.ursinamesh', '.obj', '.glb', '.gltf', '.blend'), use_deepcopy=False, gltf_no_srgb=Func(getattr, application, 'gltf_no_srgb')):
+def load_model(name, folder=None, file_types=Default, use_deepcopy=False, gltf_no_srgb=Func(getattr, application, 'gltf_no_srgb'), use_cache=True):
+    if file_types is Default:
+        file_types = ('.ursinamesh', '.obj', '.glb', '.gltf', '.blend')
+        if use_cache:
+            file_types = ('.bam', ) + file_types
+
     if callable(gltf_no_srgb):
         gltf_no_srgb = gltf_no_srgb()
 
@@ -30,7 +35,7 @@ def load_model(name, folder=None, file_types=('.bam', '.ursinamesh', '.obj', '.g
         name = full_name.split('.')[0]
         file_types = ('.' + full_name.split('.',1)[1],)
 
-    if name in imported_meshes:
+    if use_cache and name in imported_meshes:
         # print('load cached model', name)
         try:
             if not use_deepcopy:
