@@ -8,14 +8,14 @@ class ButtonGroup(Entity):
     default_selected_color = color.azure
     default_highlight_selected_color = default_selected_color
 
-    def __init__(self, options, default='', min_selection=1, max_selection=1, origin=(-.5,.5), spacing=(0.025,0), label='', max_x=99, **kwargs):
+    def __init__(self, options, default='', min_selection=1, max_selection=1, origin=(-.5,.5), spacing=(0.025,0), label='', max_x=99, selected_color=None, deselected_color=None, **kwargs):
         super().__init__()
         self.buttons = []
         self.selected = []
 
-        self.deselected_color =         Button.default_color
+        self.deselected_color =         deselected_color or Button.default_color
         self.highlight_color =          Button.default_highlight_color if Button.default_highlight_color is not None else Button.default_color.tint(.2)
-        self.selected_color =           ButtonGroup.default_selected_color
+        self.selected_color =           selected_color or ButtonGroup.default_selected_color
         self.highlight_selected_color = ButtonGroup.default_highlight_selected_color
 
         self.min_selection = min_selection
@@ -81,7 +81,7 @@ class ButtonGroup(Entity):
         width = Text.get_width(longest_word) / Text.size / 2
 
         for e in self.options:
-            b = Button(parent=self, text=e, name=e, scale_x=width, scale_y=.9, highlight_scale=1, pressed_scale=1)
+            b = Button(parent=self, text=e, name=e, scale_x=width, scale_y=.9, highlight_scale=1, pressed_scale=1, color=self.deselected_color)
             b.value = e
             self.buttons.append(b)
 
