@@ -332,7 +332,7 @@ class Text(Entity):
 
     @property
     def width(self): # gets the width of the widest line.
-        if not hasattr(self, 'text'):
+        if not hasattr(self, 'text') or not self.text:
             return 0
 
         temp_text_node = TextNode('temp')
@@ -354,6 +354,8 @@ class Text(Entity):
 
     @property
     def lines(self):
+        if not self.text:
+            return []
         return self.text.splitlines()
 
     def resolution_getter(self):
@@ -407,7 +409,9 @@ class Text(Entity):
 
     def align(self):
         value = self.origin
-
+        lines = self.lines
+        if not lines:
+            return
         linewidths = [self.text_nodes[0].node().calcWidth(line) for line in self.lines]
         for tn in self.text_nodes:
             # center text horizontally

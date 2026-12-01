@@ -1,8 +1,6 @@
 from ursina import *
 
-
 class Tooltip(Text):
-
     def __init__(self, text='', wordwrap=40, background_color=color.black66, background_model_class=Quad, background_radius=.1, padding=.05, **kwargs):
         super().__init__(text=text, ignore=False, parent=camera.ui, wordwrap=wordwrap, origin=(-.5,-.5), margin=(2,2), enabled=False)
 
@@ -11,7 +9,6 @@ class Tooltip(Text):
 
         self.create_background(padding=padding, model_class=background_model_class, radius=background_radius, color=background_color)
         self._width = self.width
-
 
 
     def update(self):

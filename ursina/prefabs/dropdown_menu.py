@@ -11,9 +11,9 @@ class DropdownMenuButton(Button):
 
 
 class DropdownMenu(DropdownMenuButton):
-    def __init__(self, text='', buttons:list=None, **kwargs):
+    def __init__(self, text='', buttons:list=None, position=window.top_left, **kwargs):
         super().__init__(text=text)
-        self.position = window.top_left
+        self.position = position
         if not buttons:
             buttons = []
         self.buttons = buttons
@@ -36,7 +36,7 @@ class DropdownMenu(DropdownMenuButton):
 
     def open(self):
         for i, b in enumerate(self.buttons):
-            invoke(setattr, self.buttons[i], 'enabled', True, delay=(i*.02))
+            invoke(setattr, self.buttons[i], 'enabled', True, delay=(i*.02), ignore_paused=True)
 
     def close(self):
         for i, b in enumerate(reversed(self.buttons)):
