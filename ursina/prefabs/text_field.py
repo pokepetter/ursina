@@ -1,8 +1,32 @@
 from ursina import Entity, camera, Text, Vec2, mouse, color, floor, clamp, time, held_keys, destroy, curve
-import pyperclip
+try:
+    import pyperclip
+except ImportError:     # the system clipboard is optional, pyperclip is not available on every platform (e.g. Android)
+    pyperclip = None
 
 from ursina.string_utilities import multireplace
 # from tree_view import TreeView
+
+_internal_clipboard = ''    # used when pyperclip is missing or there is no clipboard mechanism on this system (e.g. headless Linux)
+
+
+def _clipboard_copy(text):
+    global _internal_clipboard
+    _internal_clipboard = text
+    if pyperclip:
+        try:
+            pyperclip.copy(text)
+        except pyperclip.PyperclipException:
+            pass
+
+
+def _clipboard_paste():
+    if pyperclip:
+        try:
+            return pyperclip.paste()
+        except pyperclip.PyperclipException:
+            pass
+    return _internal_clipboard
 
 
 class TextField(Entity):
@@ -642,18 +666,18 @@ class TextField(Entity):
         if key in self.shortcuts['copy']:# TODO
             selectedText = self.get_selected()
             if selectedText:
-                pyperclip.copy(selectedText)
+                _clipboard_copy(selectedText)
                 # print('-----copy:', selectedText)
 
         if key in self.shortcuts['paste']:# TODO
             if self.selection:
                 self.delete_selected()
-            self.add_text(pyperclip.paste())
+            self.add_text(_clipboard_paste())
 
         if key in self.shortcuts['cut']:# TODO
             selectedText = self.get_selected()
             if selectedText:
-                pyperclip.copy(selectedText)
+                _clipboard_copy(selectedText)
                 self.delete_selected()
                 # print('-----cut:', selectedText)
 
