@@ -58,6 +58,41 @@ Where 3.xx is the version you want to target.
   * psd-tools, for converting .psd files
   * blender, for converting .blend files
   * pyperclip, for copy/pasting
+  * screeninfo, to read the monitor size
+
+
+## Android (Termux)
+Ursina can run on an Android phone inside [Termux](https://termux.dev) and the Termux:X11 app.
+Panda3D's wheels need glibc, so Python runs in an Ubuntu rootfs (`proot-distro`). This is experimental and has only been tested on a few phones so far.
+
+1) Install Termux and Termux:X11 (F-Droid or GitHub releases). In Termux:
+
+```
+pkg update && pkg install x11-repo
+pkg install termux-x11-nightly proot-distro virglrenderer-android pulseaudio
+proot-distro install ubuntu
+proot-distro login ubuntu -- bash -c "apt update && apt install -y python3 python3-venv libgl1 libglx-mesa0 libgl1-mesa-dri libopenal1 libpulse0 && python3 -m venv ~/venv && ~/venv/bin/pip install ursina"
+```
+
+2) Start the X server and run your game, from the folder that contains main.py:
+
+```
+pulseaudio --start --exit-idle-time=-1 --load="module-sles-sink" --load="module-native-protocol-tcp auth-ip-acl=127.0.0.1 auth-anonymous=1"
+termux-x11 :0 &
+virgl_test_server_android &
+am start --user 0 -n com.termux.x11/com.termux.x11.MainActivity
+proot-distro login ubuntu --shared-tmp --bind "$PWD:/app" -- env DISPLAY=:0 GALLIUM_DRIVER=virpipe MESA_GL_VERSION_OVERRIDE=4.3 MESA_GLSL_VERSION_OVERRIDE=430 PULSE_SERVER=127.0.0.1 URSINA_TOUCH=1 bash -c "cd /app && ~/venv/bin/python main.py"
+```
+
+A touch screen is a single mouse pointer, so keyboard-only games need on-screen keys. `ursina.mobile` adds them when `URSINA_TOUCH=1` is set and does nothing otherwise:
+
+```python
+from ursina import *
+from ursina import mobile
+
+app = Ursina()
+mobile.virtual_keys(['escape', 'enter', 'space', 'shift', 'w', 'a', 's', 'd'])   # a bar of buttons below the game view
+```
 
 
 ## Examples
