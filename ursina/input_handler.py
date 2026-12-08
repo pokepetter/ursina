@@ -93,6 +93,11 @@ rebinds = dict()
 
 
 def bind(original_key, alternative_key, also_rebind_up_and_hold=True):
+    if isinstance(original_key, Keys):
+        original_key = original_key.value
+    if isinstance(alternative_key, Keys):
+        alternative_key = alternative_key.value
+
     if not original_key in rebinds:
         rebinds[original_key] = {original_key, }
 
@@ -116,6 +121,9 @@ def bind(original_key, alternative_key, also_rebind_up_and_hold=True):
 
 
 def unbind(key, also_rebind_up_and_hold=True):
+    if isinstance(key, Keys):
+        key = key.value
+
     if not also_rebind_up_and_hold:
         if key in rebinds:
             del rebinds[key]
