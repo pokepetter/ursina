@@ -58,7 +58,7 @@ Where 3.xx is the version you want to target.
   * psd-tools, for converting .psd files
   * blender, for converting .blend files
   * pyperclip, for system copy/pasting (optional)
-  * screeninfo, to read the monitor size
+  * screeninfo, to read the monitor size (optional)
 
 
 ## Examples
