@@ -31,6 +31,16 @@ am start --user 0 -n com.termux.x11/com.termux.x11.MainActivity
 proot-distro login ubuntu --shared-tmp --bind "$PWD:/app" -- env DISPLAY=:0 GALLIUM_DRIVER=virpipe MESA_GL_VERSION_OVERRIDE=4.3 MESA_GLSL_VERSION_OVERRIDE=430 PULSE_SERVER=127.0.0.1 URSINA_TOUCH=1 bash -c "cd /app && ~/venv/bin/python main.py"
 ```
 
+## Display orientation
+
+Landscape orientation is recommended for most games because it gives the
+game more horizontal space for movement and on-screen controls. Rotate the
+device to landscape before opening the Termux:X11 session.
+
+The mobile helpers adapt their button layout to the current window aspect
+ratio. They overlay the controls using `camera.ui`; they do not shrink the
+game viewport or lower the rendering resolution to make room for buttons.
+
 ## Touch controls
 
 Touch input is opt-in. Set `URSINA_TOUCH=1` before starting the game, or set
