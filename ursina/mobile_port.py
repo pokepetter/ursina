@@ -179,7 +179,8 @@ def _transform(source, is_entry, keys, add_touch_controls):
                  isinstance(n.func, ast.Name) and n.func.id == 'Ursina']
         if calls and ((keys and not has_keys) or (add_touch_controls and not has_touch)):
             call = min(calls, key=lambda item: (item.lineno, item.col_offset))
-            indent = ' ' * call.col_offset
+            call_line = lines[call.lineno - 1]
+            indent = call_line[:len(call_line) - len(call_line.lstrip(' \\t'))]
             additions = []
             if keys and not has_keys:
                 additions.append(f'{indent}_ursina_mobile.virtual_keys({keys!r})')
