@@ -131,7 +131,9 @@ def _insert_import(tree, lines):
     for node in tree.body:
         if isinstance(node, ast.ImportFrom) and node.module == '__future__':
             insert_after = max(insert_after, node.end_lineno)
-    lines.insert(insert_after, 'from ursina import mobile as _ursina_mobile')
+    if insert_after and not lines[insert_after - 1].endswith(('\n', '\r')):
+        lines[insert_after - 1] += '\n'
+    lines.insert(insert_after, 'from ursina import mobile as _ursina_mobile\n')
     return lines
 
 
@@ -152,18 +154,18 @@ def _transform(source, is_entry, keys, add_touch_controls):
             edits.append((start, end, '_ursina_mobile.mouse_velocity()'))
 
     if edits:
-        # Apply replacements from the end so earlier source offsets remain valid.
+        # AST column offsets are UTF-8 byte offsets, not character offsets.
+        encoded = source.encode('utf-8')
         offsets = []
         total = 0
         for line in lines:
             offsets.append(total)
-            total += len(line)
-        flat = ''.join(lines)
-        for (sl, sc), (el, ec), replacement in sorted(edits, key=lambda item: (item[0], item[1]), reverse=True):
+            total += len(line.encode('utf-8'))
+        for (sl, sc), (el, ec), value in sorted(edits, key=lambda item: (item[0], item[1]), reverse=True):
             start = offsets[sl] + sc
             end = offsets[el] + ec
-            flat = flat[:start] + replacement + flat[end:]
-        source = flat
+            encoded = encoded[:start] + value.encode('utf-8') + encoded[end:]
+        source = encoded.decode('utf-8')
         notes.append(f'replaced mouse.velocity ({len(edits)})')
         tree = ast.parse(source)
         lines = source.splitlines(keepends=True)
@@ -186,6 +188,8 @@ def _transform(source, is_entry, keys, add_touch_controls):
                 additions.append(f'{indent}_ursina_mobile.touch_controls()')
                 notes.append('added touch_controls() after Ursina()')
             insert_at = call.end_lineno
+            if insert_at and not lines[insert_at - 1].endswith(('\n', '\r')):
+                lines[insert_at - 1] += '\n'
             lines[insert_at:insert_at] = [line + '\n' for line in additions]
         elif not calls:
             notes.append('entry point has no Ursina() call; controls were not inserted')
