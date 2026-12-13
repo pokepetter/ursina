@@ -1,5 +1,3 @@
-import os
-
 from ursina.mobile_port import auto_port
 
 
