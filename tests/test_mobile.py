@@ -9,41 +9,48 @@ def test_label_for():
     assert passed
 
 
-def test_strip_layout_rows():
-    passed = _test(mobile.strip_layout(8)['rows'] == 1)
-    passed &= _test(mobile.strip_layout(12)['rows'] == 1)
-    passed &= _test(mobile.strip_layout(13)['rows'] == 2)
-    passed &= _test(mobile.strip_layout(24)['rows'] == 2)
-    passed &= _test(mobile.strip_layout(25)['rows'] == 3)
-    passed &= _test(mobile.strip_layout(24)['s'] > mobile.strip_layout(8)['s'])    # more rows -> taller bar
-    assert passed
+def test_key_layout_adapts_to_aspect_ratio():
+    landscape = mobile._key_layout(8, 16 / 9)
+    portrait = mobile._key_layout(8, 9 / 16)
+
+    assert landscape['rows'] == 1
+    assert portrait['rows'] > landscape['rows']
+    assert len(landscape['positions']) == 8
+    assert len(portrait['positions']) == 8
 
 
-def test_strip_layout_buttons_fit_and_do_not_overlap():
-    passed = True
-    for n in (1, 4, 10, 11, 20, 24, 30):
-        layout = mobile.strip_layout(n)
-        rects = layout['rects']
-        passed &= _test(len(rects) == n)
-        for xl, xr, zb, zt in rects:
-            passed &= _test(-1 <= xl < xr <= 1 and -layout['hs'] / 2 <= zb < zt <= layout['hs'] / 2)
-        for i, a in enumerate(rects):
-            for b in rects[i + 1:]:
-                overlap_x = a[0] < b[1] and b[0] < a[1]
-                overlap_z = a[2] < b[3] and b[2] < a[3]
-                passed &= _test(not (overlap_x and overlap_z))
-    assert passed
+def test_key_layout_buttons_fit_and_do_not_overlap():
+    for n_keys in (1, 4, 8, 11, 20, 24, 30):
+        for aspect in (9 / 16, 16 / 9):
+            layout = mobile._key_layout(n_keys, aspect)
+            positions = layout['positions']
+            assert len(positions) == n_keys
+
+            rects = []
+            for x, y, width, height in positions:
+                left, right = x - width / 2, x + width / 2
+                bottom, top = y - height / 2, y + height / 2
+                assert -aspect / 2 <= left < right <= aspect / 2
+                assert -.5 <= bottom < top <= -.5 + layout['height']
+                rects.append((left, right, bottom, top))
+
+            for i, a in enumerate(rects):
+                for b in rects[i + 1:]:
+                    overlap_x = a[0] < b[1] and b[0] < a[1]
+                    overlap_y = a[2] < b[3] and b[2] < a[3]
+                    assert not (overlap_x and overlap_y)
 
 
-def test_strip_hit():
-    layout = mobile.strip_layout(12)
-    passed = True
-    for i, (xl, xr, zb, zt) in enumerate(layout['rects']):
-        fx = (xl + xr) / 2
-        fy = 1 - layout['s'] + (layout['hs'] / 2 - (zb + zt) / 2) / layout['hs'] * layout['s']
-        passed &= _test(mobile.strip_hit(layout, fx, fy) == i)
-    passed &= _test(mobile.strip_hit(layout, 0, .5) is None)                # a tap on the game view
-    assert passed
+def test_key_layout_empty_and_invalid_inputs():
+    assert mobile._key_layout(0, 16 / 9)['positions'] == []
+
+    for args in ((-1, 16 / 9), (1, 0), (1, 16 / 9, 0)):
+        try:
+            mobile._key_layout(*args)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f'expected ValueError for {args}')
 
 
 def test_disabled_by_default_is_noop():
@@ -54,8 +61,8 @@ def test_disabled_by_default_is_noop():
 
 if __name__ == '__main__':
     test_label_for()
-    test_strip_layout_rows()
-    test_strip_layout_buttons_fit_and_do_not_overlap()
-    test_strip_hit()
+    test_key_layout_adapts_to_aspect_ratio()
+    test_key_layout_buttons_fit_and_do_not_overlap()
+    test_key_layout_empty_and_invalid_inputs()
     test_disabled_by_default_is_noop()
     print('passed')

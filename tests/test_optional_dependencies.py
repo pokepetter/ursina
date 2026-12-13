@@ -8,28 +8,37 @@ def _run(code):
 
 
 def test_import_without_optional_dependencies():
-    """ursina should be importable when pyperclip and screeninfo are not available (e.g. on Android)."""
+    """ursina should import when pyperclip is unavailable."""
     result = _run("""
         import sys
-        sys.modules['pyperclip'] = None     # makes `import pyperclip` raise ImportError
+        sys.modules['pyperclip'] = None
         sys.modules['screeninfo'] = None
         import ursina
+        from ursina import clipboard, window
         from ursina.prefabs.text_field import TextField
-        from ursina import window
         assert window.get_monitors() == [] if hasattr(window, 'get_monitors') else True
+        clipboard.copy('hello')
+        assert clipboard.paste() == 'hello'
         print('ok')
     """)
     assert result.returncode == 0 and 'ok' in result.stdout, result.stderr[-2000:]
 
 
-def test_text_field_clipboard_fallback():
-    """copy/paste inside the app keeps working without a system clipboard."""
+def test_clipboard_fallback_when_system_clipboard_is_unavailable():
     result = _run("""
         import sys
-        sys.modules['pyperclip'] = None
-        from ursina.prefabs import text_field
-        text_field._clipboard_copy('hello')
-        assert text_field._clipboard_paste() == 'hello'
+        import types
+
+        pyperclip = types.ModuleType('pyperclip')
+        def unavailable(*args, **kwargs):
+            raise RuntimeError('clipboard mechanism unavailable')
+        pyperclip.copy = unavailable
+        pyperclip.paste = unavailable
+        sys.modules['pyperclip'] = pyperclip
+
+        from ursina import clipboard
+        clipboard.copy('hello')
+        assert clipboard.paste() == 'hello'
         print('ok')
     """)
     assert result.returncode == 0 and 'ok' in result.stdout, result.stderr[-2000:]
@@ -37,5 +46,5 @@ def test_text_field_clipboard_fallback():
 
 if __name__ == '__main__':
     test_import_without_optional_dependencies()
-    test_text_field_clipboard_fallback()
+    test_clipboard_fallback_when_system_clipboard_is_unavailable()
     print('passed')

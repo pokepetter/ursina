@@ -1,51 +1,35 @@
-"""Opt-in helpers for running Ursina on touch devices (Android through Termux:X11, tablets, ...).
+"""Opt-in touch controls for Ursina.
 
-A touch screen only gives you a single pointer that acts like a mouse, so games that need a keyboard
-can't be played. This module adds:
+The controls are regular Ursina UI entities. They use the normal mouse/touch
+input path and do not create Panda3D display regions or patch mouse properties.
 
-    virtual_keys()    a row of on-screen keyboard buttons in a bar *below* the game view
-    touch_controls()  a small joystick (WASD) and a jump button drawn over the game
-    mouse_velocity()  `mouse.velocity` that ignores the jump a new touch causes
-
-Nothing is created unless touch mode is enabled, so the same game runs unchanged on desktop:
-
-    from ursina import *
-    from ursina import mobile
-
-    app = Ursina()
-    mobile.virtual_keys(['escape', 'enter', 'space', 'shift', 'w', 'a', 's', 'd'])
-
-Touch mode is on when the environment variable URSINA_TOUCH=1 is set, or when `mobile.enabled = True`.
+Set URSINA_TOUCH=1 before starting the game, or set mobile.enabled = True,
+then call virtual_keys() and/or touch_controls().
 """
 import builtins
+import math
 import os
+
 
 enabled = os.environ.get('URSINA_TOUCH') == '1'
 
 LABELS = {
     'escape': 'ESC', 'enter': 'ENT', 'space': 'SPC', 'tab': 'TAB', 'backspace': 'BS',
     'up arrow': 'UP', 'down arrow': 'DN', 'left arrow': 'LT', 'right arrow': 'RT',
-    'shift': 'SHF', 'left shift': 'SHF', 'right shift': 'SHF', 'control': 'CTL', 'alt': 'ALT',
+    'shift': 'SHF', 'control': 'CTL', 'alt': 'ALT',
     'page up': 'PGU', 'page down': 'PGD', 'delete': 'DEL', 'home': 'HOME', 'end': 'END',
     'right mouse': 'RMB',
 }
 DEFAULT_KEYS = ['escape', 'enter', 'up arrow', 'down arrow', 'left arrow', 'right arrow', 'space', 'tab']
-HOLD_KEYS = ('shift', 'control', 'alt', 'right mouse', 'w', 'a', 's', 'd')   # held down while the finger is on the button
+HOLD_KEYS = (
+    'shift', 'control', 'alt', 'right mouse', 'space',
+    'w', 'a', 's', 'd', 'up arrow', 'down arrow', 'left arrow', 'right arrow',
+)
 
 
 def label_for(key):
+    """Return a short label suitable for an on-screen key."""
     return LABELS.get(key, key.upper() if len(key) <= 3 else key[:4].upper())
-
-
-# --- key presses ---------------------------------------------------------------------------------
-def _send(event):
-    app = getattr(builtins, 'base', None)   # the Ursina app
-    if app is None:
-        return
-    try:
-        app.input(event, is_raw=True)       # letters and digits are only accepted as raw input
-    except TypeError:
-        app.input(event)
 
 
 def _event(key, up=False):
@@ -54,225 +38,311 @@ def _event(key, up=False):
     return key + ' up' if up else key
 
 
+def _send(event):
+    """Send an input event through Ursina's regular input dispatch."""
+    from ursina import application
+
+    app = application.base or getattr(builtins, 'base', None)
+    if app is not None:
+        app.input(event, is_raw=True)
+
+
 def key_down(key):
+    """Send a key-down event and update held_keys."""
     from ursina import held_keys
+
     _send(_event(key))
     held_keys[key] = 1
 
 
 def key_up(key):
+    """Send a key-up event and update held_keys."""
     from ursina import held_keys
+
     _send(_event(key, up=True))
     held_keys[key] = 0
 
 
 def press_key(key):
+    """Send a complete key press."""
     key_down(key)
     key_up(key)
 
 
-# --- mouse ---------------------------------------------------------------------------------------
+def _key_layout(n_keys, aspect_ratio, frac=.16):
+    """Calculate an overlay keyboard layout in camera.ui coordinates.
+
+    Returns rows, columns, total panel height, and button rectangles as
+    (center_x, center_y, width, height). This helper has no rendering
+    dependencies and is kept separate so the layout can be tested.
+    """
+    if n_keys < 0:
+        raise ValueError('n_keys must not be negative')
+    if aspect_ratio <= 0:
+        raise ValueError('aspect_ratio must be positive')
+    if not 0 < frac <= .8:
+        raise ValueError('frac must be greater than 0 and at most .8')
+    if n_keys == 0:
+        return {'rows': 0, 'columns': 0, 'height': 0, 'positions': []}
+
+    gap_x = min(.012, aspect_ratio * .05)
+    gap_y = .012
+    min_button_width = .09
+    max_columns = min(12, max(1, int((aspect_ratio + gap_x) / (min_button_width + gap_x))))
+    columns = min(n_keys, max_columns)
+    rows = math.ceil(n_keys / columns)
+
+    height = min(frac * (1 + .7 * (rows - 1)), .8)
+    button_height = (height - gap_y * (rows + 1)) / rows
+    button_width = min(.18, (aspect_ratio - gap_x * (columns + 1)) / columns)
+
+    total_width = columns * button_width + (columns - 1) * gap_x
+    left = -total_width / 2
+    bottom = -.5 + gap_y
+    positions = []
+
+    for index in range(n_keys):
+        row, column = divmod(index, columns)
+        x = left + button_width / 2 + column * (button_width + gap_x)
+        y = bottom + button_height / 2 + row * (button_height + gap_y)
+        positions.append((x, y, button_width, button_height))
+
+    return {'rows': rows, 'columns': columns, 'height': height, 'positions': positions}
+
+
+_touching = False
 _touch_frames = 0
-_last_frame = -1
 
 
 def mouse_velocity():
-    """Drop-in for `mouse.velocity`: zero while no finger is down and for the first frames of a touch."""
-    global _touch_frames, _last_frame
+    """Return mouse.velocity without the initial jump when a touch begins.
+
+    Call this once per update. The first two calls during a touch return zero.
+    """
+    global _touching, _touch_frames
     from ursina import mouse
+
     if not enabled:
         return mouse.velocity
-    try:
-        from direct.showbase.ShowBaseGlobal import globalClock
-        frame = globalClock.getFrameCount()
-    except Exception:
-        frame = _last_frame + 1
-    if frame != _last_frame:
-        _last_frame = frame
-        _touch_frames = _touch_frames + 1 if mouse.left else 0
-    if not mouse.left or _touch_frames < 3:
+
+    if not mouse.left:
+        _touching = False
+        _touch_frames = 0
         return type(mouse.velocity)(0, 0, 0)
+
+    if not _touching:
+        _touching = True
+        _touch_frames = 0
+
+    _touch_frames += 1
+    if _touch_frames <= 2:
+        return type(mouse.velocity)(0, 0, 0)
+
     return mouse.velocity
 
 
-# --- bottom key bar ------------------------------------------------------------------------------
-def strip_layout(n_keys, frac=.16, aspect=16 / 9):
-    """Geometry of the key bar. Rows of up to 12 buttons; `s` is the share of the window height the bar takes.
-    Bar coordinates: x from -1 to 1, z centered on 0, `hs` high. Returns {'rows', 's', 'hs', 'rects'}
-    where rects[i] = (x_left, x_right, z_bottom, z_top)."""
-    rows = 1 if n_keys <= 10 else min(3, -(-n_keys // 12))
-    s = frac * (1 + .7 * (rows - 1))
-    hs = 2 * s / aspect
-    gap = .012
-    per = -(-n_keys // rows)
-    bw = (2 - gap * (per + 1)) / per
-    bh = (hs - gap * (rows + 1)) / rows
-    rects = []
-    for i in range(n_keys):
-        r, c = divmod(i, per)
-        xl = -1 + gap + c * (bw + gap)
-        zt = hs / 2 - gap - r * (bh + gap)
-        rects.append((xl, xl + bw, zt - bh, zt))
-    return {'rows': rows, 's': s, 'hs': hs, 'rects': rects}
-
-
-def strip_hit(layout, fx, fy):
-    """fx: -1..1 across the window, fy: 0 (top) to 1 (bottom). Index of the button under that point, or None."""
-    s, hs = layout['s'], layout['hs']
-    if fy < 1 - s:
-        return None
-    fz = hs / 2 - (fy - (1 - s)) / s * hs
-    for i, (xl, xr, zb, zt) in enumerate(layout['rects']):
-        if xl <= fx <= xr and zb <= fz <= zt:
-            return i
-    return None
-
-
-def _patch_mouse(width_share):
-    """Make mouse.x/y relative to the game view (the top part of the window) instead of the whole window."""
-    from ursina import mouse, window
-    cls = type(mouse)
-    if getattr(cls, '_mobile_patched', False):
-        return
-
-    def get_x(self):
-        p = builtins.base.win.get_pointer(0)
-        return 0 if not p.in_window else ((p.get_x() / window.size.x) - .5) / width_share * window.aspect_ratio
-
-    def get_y(self):
-        p = builtins.base.win.get_pointer(0)
-        return 0 if not p.in_window else -((p.get_y() / window.size.y) / width_share - .5)
-
-    cls.x = property(get_x, cls.x.fset)
-    cls.y = property(get_y, cls.y.fset)
-    cls._mobile_patched = True
-
-
 def virtual_keys(keys=None, frac=.16):
-    """Shrink the game view a bit and put one button per key in a bar below it.
-    keys: list of Ursina key names, e.g. ['escape', 'w', 'a', 's', 'd', 'right mouse'].
-    Keys in HOLD_KEYS stay pressed while the finger is on the button. Does nothing unless touch mode is enabled."""
+    """Create an on-screen keyboard overlay made from ordinary Ursina Buttons.
+
+    Keys in HOLD_KEYS remain pressed until the finger is released. Other keys
+    generate a brief press. The returned Entity can be disabled or destroyed.
+    Does nothing unless touch mode is enabled.
+    """
     if not enabled:
         return None
-    from panda3d.core import NodePath, Camera, OrthographicLens, CardMaker, TextNode
-    from ursina import Entity, camera, window
+
+    from ursina import Button, Entity, camera, color, window
+
     keys = list(keys or DEFAULT_KEYS)
-    base = builtins.base
-    win = base.win
-    layout = strip_layout(len(keys), frac, window.aspect_ratio)
-    s, hs = layout['s'], layout['hs']
-    width_share = 1 - s                      # keeps the game's aspect ratio
-    x0 = (1 - width_share) / 2
+    if not all(isinstance(key, str) and key for key in keys):
+        raise ValueError('keys must contain non-empty strings')
 
-    # clear the whole window, then draw the game into the top part
-    win.setClearColor((0, 0, 0, 1))
-    win.setClearColorActive(True)
-    background = win.makeDisplayRegion()
-    background.setSort(-100)
-    background.setClearColorActive(True)
-    background.setClearColor((0, 0, 0, 1))
-    background.setClearDepthActive(True)
-    camera.display_region.setDimensions(x0, x0 + width_share, s, 1)
-    camera.ui_display_region.setDimensions(x0, x0 + width_share, s, 1)
-    _patch_mouse(width_share)
+    layout = _key_layout(len(keys), window.aspect_ratio, frac)
+    panel_y = -.5 + layout['height'] / 2
 
-    # the bar has its own camera and scene (coordinate system of Ursina: y is up, camera looks along +z)
-    root = NodePath('key_bar')
-    lens = OrthographicLens()
-    lens.setFilmSize(2, hs)
-    lens.setNearFar(1, 100)
-    cam = NodePath(Camera('key_bar_camera'))
-    cam.node().setLens(lens)
-    cam.reparentTo(root)
-    cam.setPos(0, 0, -10)
-    cam.node().setScene(root)
-    region = win.makeDisplayRegion(0, 1, 0, s)
-    region.setSort(30)
-    region.setCamera(cam)
-    region.setClearColorActive(True)
-    region.setClearColor((.05, .05, .08, 1))
-    region.setClearDepthActive(True)
+    class VirtualKeyGroup(Entity):
+        def __init__(self):
+            super().__init__(parent=camera.ui, name='mobile_virtual_keys', ignore_paused=True)
+            self._held_keys = set()
+            Entity(
+                parent=self,
+                model='quad',
+                color=color.rgba(12, 14, 20, 190),
+                position=(0, panel_y, .05),
+                scale=(window.aspect_ratio, layout['height']),
+                name='mobile_virtual_keys_background',
+            )
 
-    normal, pressed = (.2, .2, .22, 1), (.55, .55, .6, 1)
-    cards = []
-    for key, (xl, xr, zb, zt) in zip(keys, layout['rects']):
-        maker = CardMaker(key)
-        maker.setFrame(xl, xr, zb, zt)
-        card = root.attachNewNode(maker.generate())
-        card.setColor(*normal)
-        card.setTwoSided(True)
-        card.setDepthTest(False)
-        card.setDepthWrite(False)
-        text = TextNode(key)
-        text.setText(label_for(key))
-        text.setAlign(TextNode.ACenter)
-        text.setTextColor(1, 1, 1, 1)
-        scale = min((zt - zb) * .34, (xr - xl) * .8 / max(len(label_for(key)), 2) * 1.5)
-        label = root.attachNewNode(text)
-        label.setScale(scale)
-        label.setPos((xl + xr) / 2, (zb + zt) / 2 - scale * .3, -1)
-        cards.append(card)
+        def press(self, key):
+            if key not in self._held_keys:
+                self._held_keys.add(key)
+                key_down(key)
 
-    class KeyBar(Entity):
-        holding = None
+        def release(self, key):
+            if key in self._held_keys:
+                self._held_keys.remove(key)
+                key_up(key)
 
-        def input(self, key):
-            if key == 'left mouse up' and self.holding:
-                held, card = self.holding
-                key_up(held)
-                card.setColor(*normal)
-                self.holding = None
-                return
-            if key != 'left mouse down':
-                return
-            pointer = win.get_pointer(0)
-            if not pointer.in_window:
-                return
-            i = strip_hit(layout, pointer.get_x() / win.getXSize() * 2 - 1, pointer.get_y() / win.getYSize())
-            if i is None:
-                return                       # the tap was on the game, not on the bar
-            cards[i].setColor(*pressed)
-            if keys[i] in HOLD_KEYS:
-                key_down(keys[i])
-                self.holding = (keys[i], cards[i])
-            else:
-                press_key(keys[i])
-                base.taskMgr.doMethodLater(.15, lambda task, c=cards[i]: c.setColor(*normal), 'key_bar_release')
+        def on_disable(self):
+            for key in tuple(self._held_keys):
+                self.release(key)
 
-    bar = KeyBar(ignore_paused=True)
-    bar.root = root
-    return bar
+    group = VirtualKeyGroup()
+
+    class VirtualKeyButton(Button):
+        def __init__(self, mobile_key, position, scale):
+            self.mobile_key = mobile_key
+            self.mobile_held = False
+            super().__init__(
+                parent=group,
+                text=label_for(mobile_key),
+                position=position,
+                scale=scale,
+                color=color.rgba(48, 52, 64, 235),
+                highlight_color=color.rgba(76, 88, 112, 245),
+                pressed_color=color.rgba(100, 116, 148, 255),
+                highlight_scale=1,
+                pressed_scale=1,
+                text_size=.7,
+                name=f'mobile_key_{mobile_key.replace(" ", "_")}',
+            )
+
+        def input(self, event):
+            super().input(event)
+            if event == 'left mouse down' and self.hovered:
+                if self.mobile_key in HOLD_KEYS:
+                    group.press(self.mobile_key)
+                    self.mobile_held = True
+                else:
+                    press_key(self.mobile_key)
+            elif event == 'left mouse up' and self.mobile_held:
+                group.release(self.mobile_key)
+                self.mobile_held = False
+
+        def on_disable(self):
+            if self.mobile_held:
+                group.release(self.mobile_key)
+                self.mobile_held = False
+
+    for key, (x, y, width, height) in zip(keys, layout['positions']):
+        VirtualKeyButton(key, position=(x, y, 0), scale=(width, height))
+
+    return group
 
 
-# --- joystick ------------------------------------------------------------------------------------
 def touch_controls(jump_key='space'):
-    """On-screen joystick (drives WASD through held_keys) and a jump button. Does nothing unless touch mode is enabled.
-    Note: a touch screen acts as a single mouse pointer, so only one finger works at a time."""
+    """Create a simple on-screen joystick and a hold-to-jump button.
+
+    The controls are overlayed on the game view and use normal Ursina UI
+    entities. Only one pointer is supported, matching the single-pointer
+    mouse input exposed by common Android/X11 setups. Does nothing unless
+    touch mode is enabled.
+    """
     if not enabled:
         return None
-    from ursina import Entity, Button, camera, mouse, color, held_keys, Vec2
+
+    from ursina import Button, Entity, Vec2, camera, color, mouse, window
 
     class TouchControls(Entity):
         def __init__(self):
-            super().__init__(parent=camera.ui, ignore_paused=True)
-            self.base = Entity(parent=self, model='circle', scale=.22, color=color.rgba(255, 255, 255, 40), position=(-.6, -.25))
-            self.knob = Entity(parent=self, model='circle', scale=.09, color=color.rgba(255, 255, 255, 130), position=self.base.position)
-            self.jump = Button(parent=self, text='A', scale=.13, position=(.65, -.25), color=color.rgba(255, 255, 255, 60))
+            super().__init__(parent=camera.ui, name='mobile_touch_controls', ignore_paused=True)
+            self._joystick_active = False
+            self._jump_active = False
+            self._held_keys = set()
+
+            self.joystick = Button(
+                parent=self,
+                model='circle',
+                text='',
+                position=(-window.aspect_ratio / 2 + .22, -.27, 0),
+                scale=.24,
+                color=color.rgba(255, 255, 255, 45),
+                highlight_color=color.rgba(255, 255, 255, 70),
+                highlight_scale=1,
+                pressed_scale=1,
+                name='mobile_joystick',
+            )
+            self.knob = Entity(
+                parent=self.joystick,
+                model='circle',
+                scale=.38,
+                z=-.02,
+                color=color.rgba(255, 255, 255, 130),
+                name='mobile_joystick_knob',
+            )
+            self.jump_button = Button(
+                parent=self,
+                text='A',
+                position=(window.aspect_ratio / 2 - .22, -.27, 0),
+                scale=.16,
+                color=color.rgba(255, 255, 255, 65),
+                highlight_color=color.rgba(255, 255, 255, 95),
+                highlight_scale=1,
+                pressed_scale=1,
+                name='mobile_jump_button',
+            )
+
+        def _set_key(self, key, down):
+            if down and key not in self._held_keys:
+                self._held_keys.add(key)
+                key_down(key)
+            elif not down and key in self._held_keys:
+                self._held_keys.remove(key)
+                key_up(key)
+
+        def _release_directions(self):
+            for key in 'wasd':
+                self._set_key(key, False)
+
+        def input(self, event):
+            if event == 'left mouse down':
+                if self.joystick.hovered:
+                    self._joystick_active = True
+                elif self.jump_button.hovered:
+                    self._jump_active = True
+                    self._set_key(jump_key, True)
+            elif event == 'left mouse up':
+                self._joystick_active = False
+                self._release_directions()
+                if self._jump_active:
+                    self._set_key(jump_key, False)
+                    self._jump_active = False
 
         def update(self):
-            for k in 'wasd':
-                held_keys[k] = 0
-            held_keys[jump_key] = 1 if (mouse.left and self.jump.hovered) else 0
-            if mouse.left and mouse.x < 0 and not self.jump.hovered:
-                offset = Vec2(mouse.x - self.base.x, mouse.y - self.base.y)
-                if offset.length() > .1:
-                    offset = offset.normalized() * .1
-                self.knob.position = (self.base.x + offset.x, self.base.y + offset.y)
-                if offset.y > .03: held_keys['w'] = 1
-                if offset.y < -.03: held_keys['s'] = 1
-                if offset.x > .03: held_keys['d'] = 1
-                if offset.x < -.03: held_keys['a'] = 1
-            else:
-                self.knob.position = self.base.position
+            if not self._joystick_active or not mouse.left:
+                self._release_directions()
+                self.knob.position = (0, 0, -.02)
+                if self._jump_active and not mouse.left:
+                    self._set_key(jump_key, False)
+                    self._jump_active = False
+                return
+
+            offset = Vec2(mouse.x - self.joystick.x, mouse.y - self.joystick.y)
+            radius = min(self.joystick.scale_x, self.joystick.scale_y) * .5
+            if offset.length() > radius:
+                offset = offset.normalized() * radius
+
+            self.knob.position = (
+                offset.x / self.joystick.scale_x,
+                offset.y / self.joystick.scale_y,
+                -.02,
+            )
+
+            threshold = radius * .25
+            directions = {
+                'w': offset.y > threshold,
+                's': offset.y < -threshold,
+                'a': offset.x < -threshold,
+                'd': offset.x > threshold,
+            }
+            for key, down in directions.items():
+                self._set_key(key, down)
+
+        def on_disable(self):
+            self._joystick_active = False
+            self._release_directions()
+            for key in tuple(self._held_keys):
+                self._set_key(key, False)
+            self._jump_active = False
 
     return TouchControls()
