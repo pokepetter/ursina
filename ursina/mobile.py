@@ -233,7 +233,7 @@ def virtual_keys(keys=None, frac=.16):
 def touch_controls(jump_key='space'):
     """Create a simple on-screen joystick and a hold-to-jump button.
 
-    The controls are overlayed on the game view and use normal Ursina UI
+    The controls are overlaid on the game view and use normal Ursina UI
     entities. Only one pointer is supported, matching the single-pointer
     mouse input exposed by common Android/X11 setups. Does nothing unless
     touch mode is enabled.

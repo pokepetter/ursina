@@ -125,8 +125,8 @@ app.run()                     # opens a window and starts the game.
    * [Ursina API Reference](https://pokepetter.github.io/ursina/api_reference.html)
       - List of Ursina's functions, classes and assets.
    * [Samples](https://pokepetter.github.io/ursina/samples.html)
-   * [Mobile / Android (Termux) setup](docs/android_termux.md)
       - Small example games.
+   * [Mobile / Android (Termux) setup](docs/android_termux.md)
 
 Found a bug? Posting it in [Issues](https://github.com/pokepetter/ursina/issues).
 Fixed a bug? Make a [pull request](https://github.com/pokepetter/ursina/pulls).
