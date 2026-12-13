@@ -10,7 +10,6 @@ arbitrary desktop game will work on Android.
 
 import ast
 import os
-import re
 import shutil
 import tempfile
 
