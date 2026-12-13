@@ -65,3 +65,33 @@ app.run()
 
 Only one pointer is supported by this input path. Apps that need simultaneous
 multi-touch controls may require a native touch backend in the future.
+
+
+## Automatic source preparation
+
+For projects that already use Ursina keyboard input, the optional helper can
+add on-screen keys based on keys it finds in the project and replace
+`mouse.velocity` with the touch-aware helper. Run it once from a small setup
+script or Python console, then restart the game:
+
+```python
+from ursina import mobile
+
+report = mobile.auto_port('.', entry='main.py', dry_run=True)
+print(report)  # inspect the proposed changes first
+
+report = mobile.auto_port('.', entry='main.py')
+print(report)
+```
+
+To also add the WASD joystick and jump button:
+
+```python
+mobile.auto_port('.', entry='main.py', touch_controls=True)
+```
+
+Original files are copied to `.port_backup/` before they are changed.
+The helper only makes a limited set of source edits; it does not convert
+Windows-only APIs, guarantee Android compatibility, or replace testing on
+the target device. Review the report and generated diff, and keep a copy of
+the project before running it.
