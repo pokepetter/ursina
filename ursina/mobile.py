@@ -110,6 +110,24 @@ def _key_layout(n_keys, aspect_ratio, frac=.16):
     return {'rows': rows, 'columns': columns, 'height': height, 'positions': positions}
 
 
+
+def _touch_control_layout(aspect_ratio):
+    """Return non-overlapping joystick and jump button geometry for camera.ui."""
+    if aspect_ratio <= 0:
+        raise ValueError('aspect_ratio must be positive')
+
+    joystick_scale = min(.24, aspect_ratio * .4)
+    jump_scale = min(.16, aspect_ratio * .28)
+    margin = min(.02, aspect_ratio * .05)
+
+    return {
+        'joystick_position': (-aspect_ratio / 2 + joystick_scale / 2 + margin, -.27, 0),
+        'joystick_scale': joystick_scale,
+        'jump_position': (aspect_ratio / 2 - jump_scale / 2 - margin, -.27, 0),
+        'jump_scale': jump_scale,
+    }
+
+
 _touching = False
 _touch_frames = 0
 
@@ -243,6 +261,8 @@ def touch_controls(jump_key='space'):
 
     from ursina import Button, Entity, Vec2, camera, color, mouse, window
 
+    layout = _touch_control_layout(window.aspect_ratio)
+
     class TouchControls(Entity):
         def __init__(self):
             super().__init__(parent=camera.ui, name='mobile_touch_controls', ignore_paused=True)
@@ -254,8 +274,8 @@ def touch_controls(jump_key='space'):
                 parent=self,
                 model='circle',
                 text='',
-                position=(-window.aspect_ratio / 2 + .22, -.27, 0),
-                scale=.24,
+                position=layout['joystick_position'],
+                scale=layout['joystick_scale'],
                 color=color.rgba(255, 255, 255, 45),
                 highlight_color=color.rgba(255, 255, 255, 70),
                 highlight_scale=1,
@@ -273,8 +293,8 @@ def touch_controls(jump_key='space'):
             self.jump_button = Button(
                 parent=self,
                 text='A',
-                position=(window.aspect_ratio / 2 - .22, -.27, 0),
-                scale=.16,
+                position=layout['jump_position'],
+                scale=layout['jump_scale'],
                 color=color.rgba(255, 255, 255, 65),
                 highlight_color=color.rgba(255, 255, 255, 95),
                 highlight_scale=1,

@@ -53,6 +53,20 @@ def test_key_layout_empty_and_invalid_inputs():
             raise AssertionError(f'expected ValueError for {args}')
 
 
+
+def test_touch_controls_fit_portrait_and_landscape():
+    for aspect in (.3, 9 / 16, 1, 16 / 9):
+        layout = mobile._touch_control_layout(aspect)
+        joystick_x = layout['joystick_position'][0]
+        jump_x = layout['jump_position'][0]
+        joystick_half_width = layout['joystick_scale'] / 2
+        jump_half_width = layout['jump_scale'] / 2
+
+        assert joystick_x - joystick_half_width >= -aspect / 2
+        assert jump_x + jump_half_width <= aspect / 2
+        assert joystick_x + joystick_half_width < jump_x - jump_half_width
+
+
 def test_disabled_by_default_is_noop():
     mobile.enabled = False
     assert mobile.virtual_keys(['escape']) is None
@@ -64,5 +78,6 @@ if __name__ == '__main__':
     test_key_layout_adapts_to_aspect_ratio()
     test_key_layout_buttons_fit_and_do_not_overlap()
     test_key_layout_empty_and_invalid_inputs()
+    test_touch_controls_fit_portrait_and_landscape()
     test_disabled_by_default_is_noop()
     print('passed')
