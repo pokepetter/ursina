@@ -126,10 +126,10 @@ def test_auto_port_uses_explicit_key_list(tmp_path):
 
 def test_auto_port_does_not_add_virtual_keys_by_default(tmp_path):
     entry = tmp_path / 'main.py'
-    entry.write_text("from ursina import *\\napp = Ursina()\\n", encoding='utf-8')
+    entry.write_text("from ursina import *\napp = Ursina()\n", encoding='utf-8')
 
     report = auto_port(tmp_path)
 
     assert report['keys'] == []
     assert report['changed'] == []
-    assert entry.read_text(encoding='utf-8') == "from ursina import *\\napp = Ursina()\\n"
+    assert entry.read_text(encoding='utf-8') == "from ursina import *\napp = Ursina()\n"
