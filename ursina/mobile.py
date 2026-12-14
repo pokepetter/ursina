@@ -159,7 +159,92 @@ def mouse_velocity():
     return mouse.velocity
 
 
-def virtual_keys(keys=None, frac=.16):
+def _strip_keys(keys, frac):
+    import builtins
+    from panda3d.core import NodePath, Camera, OrthographicLens, CardMaker, TextNode
+    from ursina import Entity, camera, mouse, window
+    base = builtins.base; win = base.win
+    rows = 1 if len(keys) <= 10 else min(3, -(-len(keys) // 12))
+    s = float(frac) * (1 + .7 * (rows - 1))       # сколько рядов — такая и полоса
+    w = 1 - s                      # доля ширины, которую занимает игра (сохраняет пропорции окна)
+    x0 = (1 - w) / 2
+    A = window.aspect_ratio
+
+    # 1) весь кадр сперва заливаем чёрным (вне областей игры иначе остаётся мусор)
+    win.setClearColor((0, 0, 0, 1)); win.setClearColorActive(True)
+    bg = win.makeDisplayRegion(); bg.setSort(-100)
+    bg.setClearColorActive(True); bg.setClearColor((0, 0, 0, 1)); bg.setClearDepthActive(True)
+
+    # 2) игра (3D и её UI) в верхнюю часть окна
+    camera.display_region.setDimensions(x0, x0 + w, s, 1)
+    camera.ui_display_region.setDimensions(x0, x0 + w, s, 1)
+
+    # 3) мышь/тач: координаты считаем внутри области игры
+    M = type(mouse)
+    def mx(self):
+        p = base.win.get_pointer(0)
+        return 0 if not p.in_window else ((p.get_x() / window.size.x) - .5) / w * window.aspect_ratio
+    def my(self):
+        p = base.win.get_pointer(0)
+        return 0 if not p.in_window else -((p.get_y() / window.size.y) / w - .5)
+    M.x = property(mx, M.x.fset); M.y = property(my, M.y.fset)
+
+    # 4) полоса с кнопками: своя камера, единицы: x от -1 до 1
+    hs = 2 * s / A
+    root = NodePath('strip_root')
+    lens = OrthographicLens(); lens.setFilmSize(2, hs); lens.setNearFar(1, 100)
+    cam = NodePath(Camera('strip_cam')); cam.node().setLens(lens); cam.reparentTo(root); cam.setPos(0, 0, -10); cam.node().setScene(root)   # Ursina: система координат y-up, камера смотрит вдоль +Z
+    dr = win.makeDisplayRegion(0, 1, 0, s); dr.setSort(30); dr.setCamera(cam)
+    dr.setClearColorActive(True); dr.setClearColor((.05, .05, .08, 1)); dr.setClearDepthActive(True)
+    gap = .012
+    per = -(-len(keys) // rows)                       # кнопок в ряду
+    bw = (2 - gap * (per + 1)) / per; bh = (hs - gap * (rows + 1)) / rows
+    rects = []
+    for i, (label, k) in enumerate(keys):
+        r, c = divmod(i, per)
+        xl = -1 + gap + c * (bw + gap); xr = xl + bw
+        zt = hs / 2 - gap - r * (bh + gap); zb = zt - bh
+        cm = CardMaker(label); cm.setFrame(xl, xr, zb, zt)
+        card = root.attachNewNode(cm.generate()); card.setColor(.2, .2, .22, 1); card.setTwoSided(True)
+        card.setDepthTest(False); card.setDepthWrite(False)
+        tn = TextNode(label); tn.setText(label); tn.setAlign(TextNode.ACenter); tn.setTextColor(1, 1, 1, 1)
+        t = root.attachNewNode(tn); sc = min(bh * .34, bw * .8 / max(len(label), 2) * 1.5)
+        t.setScale(sc); t.setPos((xl + xr) / 2, (zb + zt) / 2 - sc * .3, -1)
+        rects.append((xl, xr, zb, zt, k, card))
+
+    class StripInput(Entity):
+        holding = None
+
+        def input(self, key):
+            if key == 'left mouse up' and self.holding:
+                k, card = self.holding; key_up(k); card.setColor(.2, .2, .22, 1); self.holding = None
+                return
+            if key != 'left mouse down':
+                return
+            p = win.get_pointer(0)
+            if not p.in_window:
+                return
+            fx = p.get_x() / win.getXSize() * 2 - 1
+            fy = p.get_y() / win.getYSize()
+            if fy < 1 - s:
+                return                              # тап по игре, не по полосе
+            fz = hs / 2 - (fy - (1 - s)) / s * hs   # координата z внутри полосы
+            for xl, xr, zb, zt, k, card in rects:
+                if xl <= fx <= xr and zb <= fz <= zt:
+                    card.setColor(.55, .55, .6, 1)
+                    if k in HOLD_KEYS:
+                        key_down(k); self.holding = (k, card)       # держим, пока палец на кнопке
+                    else:
+                        press_key(k)
+                        base.taskMgr.doMethodLater(.15, lambda t, c=card: c.setColor(.2, .2, .22, 1), 'strip_unpress')
+                    break
+    inp = StripInput(ignore_paused=True)
+    inp.strip_root = root
+    return inp
+
+
+
+def virtual_keys(keys=None, frac=.16, strip=False):
     """Create an on-screen keyboard overlay made from ordinary Ursina Buttons.
 
     Keys in HOLD_KEYS remain pressed until the finger is released. Other keys
@@ -204,6 +289,9 @@ def virtual_keys(keys=None, frac=.16):
         def on_disable(self):
             for key in tuple(self._held_keys):
                 self.release(key)
+
+    if strip:
+        return _strip_keys(keys, frac)
 
     group = VirtualKeyGroup()
 
