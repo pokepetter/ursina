@@ -396,3 +396,222 @@ def auto_port(project='.', entry=None, *, touch_controls=False, virtual_keys=Tru
         dry_run=dry_run,
         backup=backup,
     )
+
+
+# XInput2 multi-touch -------------------------------------------------------
+
+from collections import namedtuple
+
+TouchEvent = namedtuple('TouchEvent', 'type id x y pixel_x pixel_y')
+_TOUCH_EVENT_TYPES = {18: 'begin', 19: 'update', 20: 'end'}
+
+
+def _touch_coordinates(x, y, width, height):
+    """Convert XInput2 window pixels to normalized top-left-origin coordinates."""
+    if width <= 0 or height <= 0:
+        raise ValueError('window dimensions must be positive')
+    return min(1.0, max(0.0, x / width)), min(1.0, max(0.0, y / height))
+
+
+class Multitouch:
+    """Read simultaneous touch contacts from an X11 window using XInput2.
+
+    Requires Linux/X11, XInput 2.2+, and a window that receives direct-touch
+    events (for example Termux:X11 in Direct touch mode).
+
+    `poll()` returns TouchEvent objects with type ('begin', 'update', 'end'),
+    a stable contact id, normalized x/y coordinates (0..1, origin top-left),
+    and pixel_x/pixel_y coordinates. The active contacts are also available
+    through the `touches` dictionary, keyed by contact id.
+
+    This class owns a separate X11 display connection. Call `close()` when
+    finished, or use it as a context manager.
+    """
+
+    def __init__(self, window=None, display=None):
+        import ctypes as ct
+        import ctypes.util
+        import sys
+
+        if not sys.platform.startswith('linux'):
+            raise OSError('XInput2 multitouch is available only on Linux/X11')
+
+        x11_name = ctypes.util.find_library('X11') or 'libX11.so.6'
+        xi_name = ctypes.util.find_library('Xi') or 'libXi.so.6'
+        self._ct = ct
+        self._x = ct.CDLL(x11_name)
+        self._xi = ct.CDLL(xi_name)
+        self._display = None
+        self._window = None
+        self._closed = False
+        self.touches = {}
+
+        class XEvent(ct.Union):
+            _fields_ = [('pad', ct.c_long * 24)]
+
+        class XGenericEventCookie(ct.Structure):
+            _fields_ = [
+                ('type', ct.c_int), ('serial', ct.c_ulong), ('send_event', ct.c_int),
+                ('display', ct.c_void_p), ('extension', ct.c_int), ('evtype', ct.c_int),
+                ('cookie', ct.c_uint), ('data', ct.c_void_p),
+            ]
+
+        class XIEventMask(ct.Structure):
+            _fields_ = [
+                ('deviceid', ct.c_int), ('mask_len', ct.c_int),
+                ('mask', ct.POINTER(ct.c_ubyte)),
+            ]
+
+        class XIDeviceEvent(ct.Structure):
+            _fields_ = [
+                ('type', ct.c_int), ('serial', ct.c_ulong), ('send_event', ct.c_int),
+                ('display', ct.c_void_p), ('extension', ct.c_int), ('evtype', ct.c_int),
+                ('time', ct.c_ulong), ('deviceid', ct.c_int), ('sourceid', ct.c_int),
+                ('detail', ct.c_int), ('root', ct.c_ulong), ('event', ct.c_ulong),
+                ('child', ct.c_ulong), ('root_x', ct.c_double), ('root_y', ct.c_double),
+                ('event_x', ct.c_double), ('event_y', ct.c_double),
+            ]
+
+        self._XEvent = XEvent
+        self._XGenericEventCookie = XGenericEventCookie
+        self._XIDeviceEvent = XIDeviceEvent
+        self._XIEventMask = XIEventMask
+
+        x = self._x
+        xi = self._xi
+        x.XOpenDisplay.argtypes = [ct.c_char_p]
+        x.XOpenDisplay.restype = ct.c_void_p
+        x.XCloseDisplay.argtypes = [ct.c_void_p]
+        x.XCloseDisplay.restype = ct.c_int
+        x.XPending.argtypes = [ct.c_void_p]
+        x.XPending.restype = ct.c_int
+        x.XNextEvent.argtypes = [ct.c_void_p, ct.POINTER(XEvent)]
+        x.XNextEvent.restype = ct.c_int
+        x.XGetEventData.argtypes = [ct.c_void_p, ct.POINTER(XEvent)]
+        x.XGetEventData.restype = ct.c_int
+        x.XFreeEventData.argtypes = [ct.c_void_p, ct.POINTER(XEvent)]
+        x.XFreeEventData.restype = None
+        x.XFlush.argtypes = [ct.c_void_p]
+        x.XFlush.restype = ct.c_int
+        x.XQueryExtension.argtypes = [
+            ct.c_void_p, ct.c_char_p, ct.POINTER(ct.c_int),
+            ct.POINTER(ct.c_int), ct.POINTER(ct.c_int),
+        ]
+        x.XQueryExtension.restype = ct.c_int
+        xi.XIQueryVersion.argtypes = [ct.c_void_p, ct.POINTER(ct.c_int), ct.POINTER(ct.c_int)]
+        xi.XIQueryVersion.restype = ct.c_int
+        xi.XISelectEvents.argtypes = [
+            ct.c_void_p, ct.c_ulong, ct.POINTER(XIEventMask), ct.c_int,
+        ]
+        xi.XISelectEvents.restype = ct.c_int
+
+        self._display = x.XOpenDisplay(display.encode() if isinstance(display, str) else display)
+        if not self._display:
+            raise OSError('cannot open X11 display; check DISPLAY and Termux:X11')
+
+        try:
+            if window is None:
+                from ursina import application
+                app = application.base or getattr(builtins, 'base', None)
+                if app is None or app.win is None:
+                    raise RuntimeError('create Ursina() before initializing Multitouch')
+                window = app.win
+
+            handle = window.getWindowHandle()
+            self._window = int(handle.getIntHandle())
+            if not self._window:
+                raise OSError('the current Ursina window has no X11 window handle')
+
+            opcode, first_event, first_error = ct.c_int(), ct.c_int(), ct.c_int()
+            if not x.XQueryExtension(
+                self._display, b'XInputExtension', ct.byref(opcode),
+                ct.byref(first_event), ct.byref(first_error),
+            ):
+                raise OSError('XInput extension is unavailable')
+
+            major, minor = ct.c_int(2), ct.c_int(2)
+            if xi.XIQueryVersion(self._display, ct.byref(major), ct.byref(minor)) != 0:
+                raise OSError('cannot query XInput version')
+            if (major.value, minor.value) < (2, 2):
+                raise OSError('XInput 2.2 or newer is required')
+
+            # XI_TouchBegin, XI_TouchUpdate, XI_TouchEnd; XIAllMasterDevices.
+            mask_bits = (ct.c_ubyte * 3)()
+            for event_type in _TOUCH_EVENT_TYPES:
+                mask_bits[event_type >> 3] |= 1 << (event_type & 7)
+            mask = XIEventMask(1, len(mask_bits), mask_bits)
+            if xi.XISelectEvents(self._display, self._window, ct.byref(mask), 1) != 0:
+                raise OSError('XInput2 could not select touch events for the Ursina window')
+            x.XFlush(self._display)
+            self._opcode = opcode.value
+        except Exception:
+            self.close()
+            raise
+
+    def poll(self):
+        """Return newly received touch events and update :attr:`touches`."""
+        if self._closed:
+            return []
+        ct = self._ct
+        x = self._x
+        events = []
+        event = self._XEvent()
+
+        while x.XPending(self._display):
+            x.XNextEvent(self._display, ct.byref(event))
+            cookie = ct.cast(ct.byref(event), ct.POINTER(self._XGenericEventCookie)).contents
+            if cookie.type != 35 or cookie.extension != self._opcode:
+                continue
+            if not x.XGetEventData(self._display, ct.byref(event)):
+                continue
+            try:
+                data = ct.cast(cookie.data, ct.POINTER(self._XIDeviceEvent)).contents
+                event_type = _TOUCH_EVENT_TYPES.get(cookie.evtype)
+                if event_type is None:
+                    continue
+                width = int(self._window_size()[0])
+                height = int(self._window_size()[1])
+                pixel_x, pixel_y = float(data.event_x), float(data.event_y)
+                nx, ny = _touch_coordinates(pixel_x, pixel_y, width, height)
+                contact_id = int(data.detail)
+                touch = TouchEvent(event_type, contact_id, nx, ny, pixel_x, pixel_y)
+                events.append(touch)
+                if event_type == 'end':
+                    self.touches.pop(contact_id, None)
+                else:
+                    self.touches[contact_id] = touch
+            finally:
+                x.XFreeEventData(self._display, ct.byref(event))
+        return events
+
+    def _window_size(self):
+        from ursina import application
+        app = application.base or getattr(builtins, 'base', None)
+        if app is None or app.win is None:
+            raise RuntimeError('the Ursina window is no longer available')
+        return app.win.getXSize(), app.win.getYSize()
+
+    def close(self):
+        """Release the X11 connection and forget active contacts."""
+        if self._closed:
+            return
+        self._closed = True
+        self.touches.clear()
+        if self._display:
+            self._x.XCloseDisplay(self._display)
+            self._display = None
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        self.close()
+
+    def __del__(self):
+        try:
+            self.close()
+        except Exception:
+            pass
+
+
+multitouch = Multitouch
