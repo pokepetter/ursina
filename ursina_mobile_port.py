@@ -30,7 +30,7 @@ def _python_files(root):
     for current, dirs, filenames in os.walk(root):
         dirs[:] = sorted(d for d in dirs if d not in _SKIP_DIRS)
         for filename in sorted(filenames):
-            if filename.endswith('.py'):
+            if filename.endswith('.py') and filename not in ('mobile_port.py', 'ursina_mobile.py', 'ursina_mobile_port.py'):
                 yield os.path.join(current, filename)
 
 
