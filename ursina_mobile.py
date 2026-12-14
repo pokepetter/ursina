@@ -307,11 +307,6 @@ def play_video(tex):
         _driver = _Driver(ignore_paused=True)
 
 
-DEFAULT_KEYS = [('ESC', 'escape'), ('ENT', 'enter'), ('UP', 'up arrow'), ('DN', 'down arrow'),
-                ('LT', 'left arrow'), ('RT', 'right arrow'), ('TAB', 'tab'), ('BS', 'backspace'),
-                ('1', '1'), ('2', '2'), ('3', '3'), ('4', '4')]
-
-
 LABELS = {'escape': 'ESC', 'enter': 'ENT', 'space': 'SPC', 'tab': 'TAB', 'backspace': 'BS',
           'up arrow': 'UP', 'down arrow': 'DN', 'left arrow': 'LT', 'right arrow': 'RT',
           'left shift': 'SHF', 'right shift': 'SHF', 'left control': 'CTL', 'left alt': 'ALT',
@@ -779,7 +774,7 @@ def _fix_paths(src):
 
 
 def _port_source(src):
-    import ast, re
+    import re
     notes = []
     new, nfix = _fix_paths(src)
     if nfix: notes.append(f'пути Windows \\\\ -> / x{nfix}')
