@@ -89,7 +89,7 @@ def test_auto_port_preserves_file_permissions(tmp_path):
         return
 
     entry = tmp_path / 'main.py'
-    entry.write_text('from ursina import *\\napp = Ursina()\\n', encoding='utf-8')
+    entry.write_text('from ursina import *\napp = Ursina()\n', encoding='utf-8')
     entry.chmod(0o754)
 
     auto_port(tmp_path)
