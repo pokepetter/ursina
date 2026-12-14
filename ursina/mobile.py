@@ -257,8 +257,16 @@ def virtual_keys(keys=None, frac=.16, strip=False):
     from ursina import Button, Entity, camera, color, window
 
     keys = list(keys or DEFAULT_KEYS)
-    if not all(isinstance(key, str) and key for key in keys):
-        raise ValueError('keys must contain non-empty strings')
+    normalized = []
+    for key in keys:
+        if isinstance(key, str) and key:
+            normalized.append((label_for(key), key))
+        elif (isinstance(key, (tuple, list)) and len(key) == 2
+              and all(isinstance(value, str) and value for value in key)):
+            normalized.append((key[0], key[1]))
+        else:
+            raise ValueError('keys must contain non-empty strings or (label, key) pairs')
+    keys = normalized
 
     layout = _key_layout(len(keys), window.aspect_ratio, frac)
     panel_y = -.5 + layout['height'] / 2
@@ -296,12 +304,12 @@ def virtual_keys(keys=None, frac=.16, strip=False):
     group = VirtualKeyGroup()
 
     class VirtualKeyButton(Button):
-        def __init__(self, mobile_key, position, scale):
+        def __init__(self, mobile_key, label, position, scale):
             self.mobile_key = mobile_key
             self.mobile_held = False
             super().__init__(
                 parent=group,
-                text=label_for(mobile_key),
+                text=label,
                 position=position,
                 scale=scale,
                 color=color.rgba(48, 52, 64, 235),
@@ -330,8 +338,8 @@ def virtual_keys(keys=None, frac=.16, strip=False):
                 group.release(self.mobile_key)
                 self.mobile_held = False
 
-    for key, (x, y, width, height) in zip(keys, layout['positions']):
-        VirtualKeyButton(key, position=(x, y, 0), scale=(width, height))
+    for (label, key), (x, y, width, height) in zip(keys, layout['positions']):
+        VirtualKeyButton(key, label, position=(x, y, 0), scale=(width, height))
 
     return group
 
