@@ -98,6 +98,101 @@ Call `poll()` once per frame. Each returned event has `type` (`begin`,
 `touches`. Close the backend when the game exits; it also supports
 `with mobile.Multitouch() as touch:`.
 
+### Example: move, look, and jump with separate fingers
+
+The example below assigns each finger a role when it first touches the screen:
+
+- Bottom-left: move relative to the initial touch position.
+- Bottom-right: hold jump.
+- The remaining area: look around.
+
+A finger keeps its original role until it is released, so movement, looking,
+and jumping can happen at the same time.
+
+```python
+from math import sin, cos, radians
+
+from ursina import *
+from ursina import mobile
+
+app = Ursina()
+player = Entity(position=(0, 0, 0))
+camera.position = player.position + Vec3(0, 2, -6)
+
+touch = mobile.Multitouch()
+fingers = {}
+yaw = 0
+pitch = 15
+
+
+def update():
+    global yaw, pitch
+
+    for event in touch.poll():
+        if event.type == 'begin':
+            # Coordinates are normalized: (0, 0) is the top-left.
+            if event.x < 0.45 and event.y > 0.45:
+                role = 'move'
+            elif event.x > 0.78 and event.y > 0.70:
+                role = 'jump'
+            else:
+                role = 'look'
+
+            fingers[event.id] = {
+                'role': role,
+                'start': (event.x, event.y),
+                'last': (event.x, event.y),
+            }
+
+        elif event.type == 'update' and event.id in fingers:
+            finger = fingers[event.id]
+            if finger['role'] == 'look':
+                last_x, last_y = finger['last']
+                yaw += (event.x - last_x) * 180
+                pitch = clamp(pitch - (event.y - last_y) * 180, -80, 80)
+            finger['last'] = (event.x, event.y)
+
+        elif event.type == 'end':
+            fingers.pop(event.id, None)
+
+    # Read the movement finger, if one is active.
+    move_x = move_y = 0
+    for finger in fingers.values():
+        if finger['role'] == 'move':
+            start_x, start_y = finger['start']
+            current_x, current_y = finger['last']
+            move_x = clamp((current_x - start_x) * 3, -1, 1)
+            move_y = clamp((start_y - current_y) * 3, -1, 1)
+            break
+
+    # Move relative to the camera's horizontal direction.
+    angle = radians(yaw)
+    forward = Vec3(sin(angle), 0, cos(angle))
+    right = Vec3(cos(angle), 0, -sin(angle))
+    direction = forward * move_y + right * move_x
+    if direction.length() > 1:
+        direction = direction.normalized()
+    player.position += direction * 5 * time.dt
+
+    camera.position = player.position + Vec3(0, 2, -6)
+    camera.rotation = (pitch, yaw, 0)
+
+    # Keep jump active for as long as a jump finger is held.
+    jumping = any(f['role'] == 'jump' for f in fingers.values())
+    if jumping:
+        # Replace this with your game's own jump/physics logic.
+        pass
+
+
+app.run()
+touch.close()
+```
+
+The example leaves jump physics to the game. It demonstrates independent
+finger tracking and input roles; add your own landing and jump-state logic.
+Always close the backend when the game exits (or use a try/finally block
+around your game loop).
+
 This is a low-level input API: it does not impose joystick, camera, or button
 roles, so a game can assign different fingers to different controls. It is
 specific to X11 and is not a universal Android touch backend.
