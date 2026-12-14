@@ -63,8 +63,44 @@ mobile.virtual_keys(['escape', 'enter', 'space', 'shift', 'w', 'a', 's', 'd'])
 app.run()
 ```
 
-Only one pointer is supported by this input path. Apps that need simultaneous
-multi-touch controls may require a native touch backend in the future.
+For games that need independent simultaneous fingers, the optional XInput2
+backend exposes raw touch contacts. It requires Linux/X11 with XInput 2.2+
+and a display server that forwards direct-touch events (for example,
+Termux:X11 with Direct touch enabled):
+
+```python
+from ursina import *
+from ursina import mobile
+
+app = Ursina()
+touch = mobile.Multitouch()  # after Ursina() has created its X11 window
+
+def update():
+    for event in touch.poll():
+        if event.type == 'begin':
+            print('finger down', event.id, event.x, event.y)
+        elif event.type == 'update':
+            print('finger moved', event.id, event.x, event.y)
+        elif event.type == 'end':
+            print('finger up', event.id)
+
+    # Active contacts, keyed by stable XInput2 contact ID.
+    for finger_id, finger in touch.touches.items():
+        pass  # use finger.x / finger.y (0..1, origin at top-left)
+
+app.run()
+touch.close()
+```
+
+Call `poll()` once per frame. Each returned event has `type` (`begin`,
+`update`, or `end`), `id`, normalized `x`/`y` coordinates, and raw
+`pixel_x`/`pixel_y` coordinates. Ended contacts are removed from
+`touches`. Close the backend when the game exits; it also supports
+`with mobile.Multitouch() as touch:`.
+
+This is a low-level input API: it does not impose joystick, camera, or button
+roles, so a game can assign different fingers to different controls. It is
+specific to X11 and is not a universal Android touch backend.
 
 
 ## Automatic source preparation
