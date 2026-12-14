@@ -28,8 +28,9 @@ the project directory with the same command.
 
 ## Touch input
 
-The launcher uses `ursina/mobile_port.py` when available, or the standalone `ursina_mobile_port.py` beside the launcher. It uses
-`ursina/mobile.py` as the single implementation of in-game touch controls.
+The launcher uses `ursina/mobile_port.py` when available, or the standalone
+`ursina_mobile_port.py` beside the launcher. It uses `ursina/mobile.py` as the
+single implementation of in-game touch controls.
 For games using ordinary Ursina keyboard input, it can add on-screen keys.
 The optional joystick/jump controls are available through the port command:
 
@@ -65,8 +66,10 @@ universal Android touch backend.
 
 - `ursina_mobile.py` — standalone Android launcher, environment setup, and video/runtime compatibility helpers. It delegates touch UI and source porting to the package modules.
 - `ursina/mobile.py` — in-game touch controls and XInput2 multitouch.
-- `ursina/mobile_port.py` — conservative source preparation used by
-  `mobile.auto_port()`; it is not an Android environment installer.
+- `ursina/mobile_port.py` — package entry point for conservative source preparation.
+- `ursina_mobile_port.py` — standalone implementation used when the installed
+  Ursina package does not yet include the mobile port helper; it is not an
+  Android environment installer.
 
 Landscape orientation is recommended. The mobile helpers overlay controls on
 the game view; they do not reduce the rendering resolution to make room.
