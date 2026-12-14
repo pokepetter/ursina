@@ -4,6 +4,7 @@ import os
 from ursina import application
 from ursina.scene import instance as scene
 from ursina.sequence import Sequence, Func, Wait
+from ursina.shaders.text_with_shadows_shader import text_with_shadows_shader
 
 
 class Empty():
@@ -136,11 +137,12 @@ def import_all_classes(path=application.asset_folder, debug=False):
     return imported_successfully
 
 
-def print_on_screen(text, position=(0,0), origin=(-.5,.5), scale=1, duration=1, color=(1,1,1,1)):
+def print_on_screen(text, position=(0,0), origin=(-.5,.5), scale=1, duration=1, color=(1,1,1,1), shader=text_with_shadows_shader):
     from ursina.text import Text
     from ursina import destroy
-    text_entity = Text(text=text, position=position, origin=origin, scale=scale, color=color)
-    destroy(text_entity, delay=duration, ignore_paused=True)
+    text_entity = Text(text=text, position=position, origin=origin, scale=scale, color=color, shader=shader)
+    text_entity.animations.append(destroy(text_entity, delay=duration, ignore_paused=True))
+    return text_entity
 
 
 import traceback
