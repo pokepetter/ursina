@@ -17,7 +17,7 @@ from ursina.scene import instance as scene
 from ursina.scripts.every_decorator import every, get_class_name
 from ursina.sequence import Func, Sequence, Wait
 from ursina.shader import Shader
-from ursina.shaders.unlit_shader import unlit_shader
+from ursina.shaders.unlit_shader import unlit_shader, color_shader
 from ursina.shaders.unlit_with_fog_shader import unlit_with_fog_shader
 from ursina.string_utilities import print_warning
 from ursina.texture import Texture
@@ -123,30 +123,60 @@ class Entity(NodePath, metaclass=PostInitCaller):
                 print('append to animations:', self)
 
 
-        self.line_definition = None # returns a Traceback(filename, lineno, function, code_context, index).
+        self.line_definition = None
+
         if application.trace_entity_definition and add_to_scene_entities or (not _Ursina_instance and _warn_if_ursina_not_instantiated and add_to_scene_entities):
             from inspect import getframeinfo, stack
-            _stack = stack()
-            caller = getframeinfo(_stack[1][0])
-            if len(_stack) > 2 and _stack[1].code_context and 'super().__init__()' in _stack[1].code_context[0]:
-                caller = getframeinfo(_stack[3][0])
+            from pathlib import Path
+            import ast
 
-            self.line_definition = caller
-            if caller.code_context:
-                self.code_context = caller.code_context[0]
+            caller = None
 
-                if (self.code_context.count('(') == self.code_context.count(')') and
-                ' = ' in self.code_context and 'name=' not in self.code_context
-                and 'Ursina()' not in self.code_context):
+            for frame in stack()[1:]:
+                info = getframeinfo(frame.frame)
 
-                    self.name = self.code_context.split(' = ')[0].strip().replace('self.', '')
-                    # print('set name to:', self.code_context.split(' = ')[0].strip().replace('self.', ''))
+                if not info.code_context:
+                    continue
+
+                line = info.code_context[0].strip()
+
+                # We want the user's assignment line:
+                # test_entityyyyy = Entity()
+                if 'Entity(' in line and 'super' not in line:
+                    caller = info
+                    break
+
+            if caller:
+                self.line_definition = caller
+                self.code_context = caller.code_context[0].strip()
+
+                try:
+                    tree = ast.parse(self.code_context)
+
+                    for node in ast.walk(tree):
+                        if isinstance(node, ast.Assign):
+                            if isinstance(node.targets[0], ast.Name):
+                                self.name = node.targets[0].id
+                                break
+
+                            if isinstance(node.targets[0], ast.Attribute):
+                                self.name = node.targets[0].attr
+                                break
+
+                except Exception:
+                    pass
 
                 if application.print_entity_definition:
-                    print(f'{Path(caller.filename).name} ->  {caller.lineno} -> {caller.code_context}')
+                    print(f'  File "{caller.filename}", line {caller.lineno}')
+                    if self.code_context:
+                        print(f'    {self.code_context}')
+
 
         if not _Ursina_instance and _warn_if_ursina_not_instantiated and add_to_scene_entities:
-            print_warning('Tried to instantiate Entity before Ursina. Please create an instance of Ursina first (app = Ursina())', self.line_definition)
+            print_warning(
+                'Tried to instantiate Entity before Ursina. Please create an instance of Ursina first (app = Ursina())',
+                self.line_definition
+            )
 
 
 
@@ -305,11 +335,11 @@ class Entity(NodePath, metaclass=PostInitCaller):
         if not application.development_mode:
             return
         if self.is_empty():
-            destroy_source =  getattr(self, 'destroy_source', 'unknown')
+            destroy_source = getattr(self, 'destroy_source', 'unknown')
             if isinstance(destroy_source, Sequence) and destroy_source.entity:
                 destroy_source = f'Sequence belonging to: {destroy_source.entity}'
 
-            raise Exception(f'entity has been destroyed by: {destroy_source}. Entity name: {self.name}')
+            raise Exception(f'entity has been destroyed by: {destroy_source}')
 
 
     def double_sided_setter(self, value):
@@ -1227,37 +1257,26 @@ class Entity(NodePath, metaclass=PostInitCaller):
         # Step 1: Calculate the target forward direction based on previous rotation
         current_forward = rotate_vector_by_quaternion(forward_axis, previous_rotation)
 
-        dot_prod = dot_product(current_forward, direction)
+        # Both vectors are normalized world-space vectors.
+        dot_prod = max(min(dot_product(current_forward, direction), 1.0), -1.0)
 
-        # Handle the edge case of 180-degree rotation
-        if dot_prod < -0.9999:  # Vectors are nearly opposite
-            # Choose an arbitrary axis to rotate around (perpendicular to forward_axis)
-            # In this case, we need to rotate by 180 degrees
-            arbitrary_axis = (1, 0, 0) if abs(dot_product(forward_axis, (1, 0, 0))) < 0.9999 else (0, 1, 0)
-            sin_half_angle = math.sin(math.pi / 2)
-            rotation_quat = (
-                0,  # cos(180° / 2) = 0
-                arbitrary_axis[0] * sin_half_angle,
-                arbitrary_axis[1] * sin_half_angle,
-                arbitrary_axis[2] * sin_half_angle
-            )
+        if dot_prod < -0.9999:
+            reference = ((1, 0, 0) if abs(current_forward[0]) < 0.9 else (0, 1, 0))             # Pick a reference axis that isn't parallel to current_forward.
+            rotation_axis = normalize_vector(cross_product(current_forward, reference))     # Find a perpendicular axis in WORLD SPACE.
+            rotation_quat = Quat(0, rotation_axis[0], rotation_axis[1], rotation_axis[2])
+
+        elif dot_prod > 0.999999:               # Already aligned.
+            rotation_quat = Quat(1, 0, 0, 0)
+
         else:
-            # Step 2: Find the rotation needed to align current_forward to the target direction
             rotation_axis = normalize_vector(cross_product(current_forward, direction))
-            rotation_angle = math.acos(max(min(dot_product(current_forward, direction), 1.0), -1.0))
+            rotation_angle = math.acos(dot_prod)
+            half_angle = rotation_angle / 2
+            s = math.sin(half_angle)
+            rotation_quat = Quat(math.cos(half_angle), rotation_axis[0] * s, rotation_axis[1] * s, rotation_axis[2] * s)
 
-            # Step 3: Create a quaternion for this rotation
-            sin_half_angle = math.sin(rotation_angle / 2)
-            rotation_quat = Quat(
-                math.cos(rotation_angle / 2),
-                rotation_axis[0] * sin_half_angle,
-                rotation_axis[1] * sin_half_angle,
-                rotation_axis[2] * sin_half_angle
-                )
-
-        # Step 4: Combine the new rotation with the previous rotation
-        new_rotation = quaternion_multiply(rotation_quat, previous_rotation)
-        self.world_quaternion = new_rotation.normalized()
+        # Apply the world-space swing to the previous orientation.
+        self.world_quaternion = quaternion_multiply(rotation_quat, previous_rotation).normalized()
 
 
     def look_at_2d(self, target, axis='z', position_attr='world_position'):
@@ -1328,10 +1347,7 @@ class Entity(NodePath, metaclass=PostInitCaller):
             'render_queue', 'always_on_top', 'collider', 'collision', 'scripts')
 
     def __str__(self):
-        try:
-            return self.name
-        except AttributeError:
-            return '*destroyed entity*'
+        return getattr(self, 'name', '*destroyed entity*')
 
     def get_changes(self, target_class=None): # returns a dict of all the changes
         if not target_class:
@@ -1508,24 +1524,27 @@ class Entity(NodePath, metaclass=PostInitCaller):
     def fade_in(self, value=1, duration=.5, **kwargs):
         return self.animate('color', Vec4(self.color[0], self.color[1], self.color[2], value), duration=duration, **kwargs)
 
-    def blink(self, color=ursina.color.white, shader='unlit_shader', duration=.1, ignore_paused=False):
+    def blink(self, color=ursina.color.white, shader=color_shader, texture=None, duration=.1, ignore_paused=False):
         if not getattr(self, 'org_shader', False):
             self.org_shader = self.shader
             self.org_texture = self.texture
             self.org_color = self.color
             self.org_shader_input = {key: value for key, value in self.shader_input.items()}
-
+        # print('set shader to:', shader.name)
+        # print('set texture to:', texture)
         self.shader = shader
-        self.texture = None
+        self.texture = texture
         self.color = color
-
         @after(duration, entity=self, ignore_paused=ignore_paused)
-        def _reset(self=self):
-            self.shader = self.org_shader
-            self.texture = self.org_texture
-            self.color = self.org_color
-            self.shader_input = self.org_shader_input
+        def _reset():
+            self.reset_blink()
 
+    def reset_blink(self):
+        self.shader = self.org_shader
+        self.texture = self.org_texture
+        self.color = self.org_color
+        if hasattr(self, 'org_shader_input'):
+            self.shader_input = self.org_shader_input
 
 
     def intersects(self, traverse_target=scene, ignore:list=None, debug=False):
@@ -1600,6 +1619,9 @@ if __name__ == '__main__':
     from ursina import *
     app = Ursina()
 
+    application.trace_entity_definition = True
+    test_entityyyyy = Entity()
+    [print('-------------', e) for e in scene.entities]
     # e = Entity(model='quad', color=color.orange, position=(0,0,1), scale=1.5, rotation=(0,0,45), texture='brick')
 
     # '''example of inheriting Entity'''
@@ -1627,7 +1649,7 @@ if __name__ == '__main__':
 
 
     # # test
-    # e = Entity(model='cube', collider='box', texture='shore', texture_scale=Vec2(2), color=hsv(.3,1,.5))
+    e = Entity(model='cube', collider='box', texture='shore', texture_scale=Vec2(2), color=hsv(200,1,.5), y=1)
     # print(repr(e))
     # # a = Entity()
     # # b = Entity(parent=a)
@@ -1641,15 +1663,18 @@ if __name__ == '__main__':
     # # e.shake()
     # # e.fade_out(delay=.5)
     # # e.fade_in(delay=2.5)
-    # # e.blink(color.red, duration=1, curve=curve.linear_boomerang, loop=True)
+
+    def input(key):
+        if key == 'b':
+            e.blink(color.red, duration=.5)
 
 
     # shader test
     from ursina.shaders import lit_with_shadows_shader, matcap_shader
     ground = Entity(model='plane', texture='grass', scale=10, shader=lit_with_shadows_shader)
-    e = Entity(model='cube', y=1, texture='grass',
-        # shader=unlit_shader
-        )
+    # e = Entity(model='cube', y=1, texture='grass',
+    #     # shader=unlit_shader
+    #     )
 
     # e1 = Entity(parent=e, model='cube', y=1, x=.5, shader=matcap_shader, texture='shore')
     # e2 = Entity(parent=e1, model='cube', x=2, shader=lit_with_shadows_shader, texture='white_cube')
