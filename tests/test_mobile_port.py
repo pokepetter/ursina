@@ -97,16 +97,19 @@ def test_auto_port_preserves_file_permissions(tmp_path):
     assert stat.S_IMODE(entry.stat().st_mode) == 0o754
 
 
-def test_auto_port_does_not_rewrite_standalone_launcher(tmp_path):
+def test_auto_port_does_not_rewrite_standalone_mobile_tools(tmp_path):
     entry = tmp_path / 'main.py'
-    entry.write_text("from ursina import *\napp = Ursina()\n", encoding='utf-8')
+    entry.write_text("from ursina import *\\napp = Ursina()\\n", encoding='utf-8')
     launcher = tmp_path / 'ursina_mobile.py'
-    original = "from ursina import *\napp = Ursina()\nif key == 'escape': pass\n"
+    helper = tmp_path / 'ursina_mobile_port.py'
+    original = "from ursina import *\\napp = Ursina()\\nif key == 'escape': pass\\n"
     launcher.write_text(original, encoding='utf-8')
+    helper.write_text(original, encoding='utf-8')
 
     report = auto_port(tmp_path)
 
     assert launcher.read_text(encoding='utf-8') == original
+    assert helper.read_text(encoding='utf-8') == original
     assert 'escape' not in report['keys']
 
 
