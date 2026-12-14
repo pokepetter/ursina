@@ -190,30 +190,6 @@ def writable_dir(preferred):
     return preferred
 
 
-_hold = 0
-_hold_frame = -1
-def mouse_velocity():
-    """Замена mouse.velocity: на тачскрине тап даёт скачок, первые кадры касания игнорируем."""
-    global _hold, _hold_frame
-    from ursina import mouse
-    if not TOUCH:
-        return mouse.velocity
-    try:
-        from direct.showbase.ShowBaseGlobal import globalClock
-        fr = globalClock.getFrameCount()
-    except Exception:
-        fr = _hold_frame + 1
-    if fr != _hold_frame:
-        _hold_frame = fr
-        _hold = _hold + 1 if mouse.left else 0
-    if not mouse.left or _hold < 3:
-        return type(mouse.velocity)(0, 0, 0)
-    return mouse.velocity
-
-
-def look_dx():
-    return mouse_velocity()[0]
-
 
 def _gles(src):
     """GLSL desktop -> GLES 3.0 (для шейдеров игры на Android)."""
@@ -784,9 +760,6 @@ def _port_source(src):
         notes.append('Texture(*.mp4) -> video_texture')
     new, n = re.subn(r'([\w.\[\]]+)\._texture\.play\(\)', r'ursina_mobile.play_video(\1)', new)
     if n: notes.append(f'._texture.play() x{n}')
-    new, n = re.subn(r'\bmouse\.velocity\b', 'ursina_mobile.mouse_velocity()', new)
-    if n: notes.append(f'mouse.velocity x{n}')
-
     if new != src or re.search(r'\bursina_mobile\.', new):
         new = _insert_import(new)
     return new, sorted(set(notes))
@@ -795,6 +768,7 @@ def _port_source(src):
 def cmd_port(args):
     import difflib, re
     touch, dry, keys = '--touch' in args, '--dry' in args, '--no-keys' not in args
+    wasd_keys = '--wasd' in args
     args = [a for a in args if not a.startswith('--')]
     entry = args[0] if args else ('main.py' if os.path.exists('main.py') else None)
     if entry is None:
@@ -804,14 +778,16 @@ def cmd_port(args):
     if entry is None or not os.path.exists(entry):
         sys.exit('Не нашёл главный файл (с Ursina(...)). Укажи: port main.py')
     me = os.path.basename(__file__)
+    detected_keys = []
     if keys:
-        cmd_keys(exclude_wasd=touch and '--wasd' not in args, entry=entry)
+        detected_keys = cmd_keys(exclude_wasd=touch and not wasd_keys, entry=entry)
     if not _ubuntu_ready():
         sys.exit('Сначала настрой Ubuntu: python ursina_mobile.py setup')
     py = f'{VENV}/bin/python'
     code = ("from ursina.mobile_port import auto_port; "
             f"print(auto_port('/app', entry={entry!r}, touch_controls={touch!r}, "
-            f"virtual_keys={keys!r}, dry_run={dry!r}, backup={not dry!r}))")
+            f"virtual_keys={keys!r}, keys={detected_keys!r}, "
+            f"dry_run={dry!r}, backup={not dry!r}))")
     _proot(f'cd /app && {py} -c {_q(code)}')
     changed, warn = 0, []
     for root, dirs, files in os.walk('.'):
