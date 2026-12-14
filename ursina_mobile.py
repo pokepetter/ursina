@@ -787,7 +787,7 @@ def _port_source(src):
     new, n = re.subn(r'\bmouse\.velocity\b', 'ursina_mobile.mouse_velocity()', new)
     if n: notes.append(f'mouse.velocity x{n}')
 
-    if new != src or re.search(r'\\bursina_mobile\\.', new):
+    if new != src or re.search(r'\bursina_mobile\.', new):
         new = _insert_import(new)
     return new, sorted(set(notes))
 
