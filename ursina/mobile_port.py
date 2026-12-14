@@ -222,7 +222,7 @@ def auto_port(project='.', entry=None, *, touch_controls=False, virtual_keys=Tru
     changed, skipped, warnings = [], [], []
 
     for path in _python_files(root):
-        if os.path.basename(path) == 'mobile_port.py':
+        if os.path.basename(path) in ('mobile_port.py', 'ursina_mobile.py'):
             continue
         try:
             original = _read(path)
