@@ -320,202 +320,32 @@ LABELS = {'escape': 'ESC', 'enter': 'ENT', 'space': 'SPC', 'tab': 'TAB', 'backsp
 
 
 def label_for(k):
+    # Keep CLI key analysis independent of importing Ursina in Termux.
     return LABELS.get(k, k.upper() if len(k) <= 3 else k[:4].upper())
 
 
-HOLD_KEYS = ('shift', 'control', 'alt', 'right mouse', 'w', 'a', 's', 'd')     # удерживаются, пока палец на кнопке
+def _mobile_module():
+    from ursina import mobile
+    mobile.enabled = TOUCH
+    return mobile
 
 
-def _ev(k, up=False):
-    if k == 'right mouse':
-        return 'right mouse up' if up else 'right mouse down'
-    return k + ' up' if up else k
+def mouse_velocity():
+    return _mobile_module().mouse_velocity()
 
 
-def _send(ev):
-    import builtins
-    app = getattr(builtins, 'base', None)
-    if app is None:
-        return
-    try:
-        app.input(ev, is_raw=True)                 # буквы/цифры Ursina принимает только как raw
-    except TypeError:                              # старый Ursina без is_raw
-        app.input(ev)
-
-
-def _held(k, v):
-    try:
-        from ursina import held_keys
-        held_keys[k] = v
-    except Exception:
-        pass
-
-
-def key_down(k):
-    _send(_ev(k)); _held(k, 1)
-
-
-def key_up(k):
-    _send(_ev(k, True)); _held(k, 0)
-
-
-def press_key(k):
-    """Короткое нажатие (тап) клавиши."""
-    key_down(k); key_up(k)
+def look_dx():
+    return mouse_velocity()[0]
 
 
 def virtual_keys(keys=None, strip=True, frac=0.16):
-    """Экранные кнопки клавиатуры. strip=True: игра чуть уменьшается, кнопки в чёрной полосе ПОД картинкой
-    (frac — доля высоты окна). strip=False: кнопки поверх игры. Только на телефоне / при URSINA_TOUCH=1.
-    keys: [('подпись', 'ключ ursina'), ...]"""
-    if not TOUCH:
-        return None
-    keys = [(label_for(k), k) if isinstance(k, str) else k for k in keys] if keys else DEFAULT_KEYS
-    if not strip:
-        return _overlay_keys(keys)
-    try:
-        return _strip_keys(keys, frac)
-    except Exception as e:                       # не ломаем игру, если что-то не так с областями
-        print('[ursina_mobile] strip keys failed, overlay instead:', e)
-        return _overlay_keys(keys)
-
-
-def _strip_keys(keys, frac):
-    import builtins
-    from panda3d.core import NodePath, Camera, OrthographicLens, CardMaker, TextNode
-    from ursina import Entity, camera, mouse, window
-    base = builtins.base; win = base.win
-    rows = 1 if len(keys) <= 10 else min(3, -(-len(keys) // 12))
-    s = float(frac) * (1 + .7 * (rows - 1))       # сколько рядов — такая и полоса
-    w = 1 - s                      # доля ширины, которую занимает игра (сохраняет пропорции окна)
-    x0 = (1 - w) / 2
-    A = window.aspect_ratio
-
-    # 1) весь кадр сперва заливаем чёрным (вне областей игры иначе остаётся мусор)
-    win.setClearColor((0, 0, 0, 1)); win.setClearColorActive(True)
-    bg = win.makeDisplayRegion(); bg.setSort(-100)
-    bg.setClearColorActive(True); bg.setClearColor((0, 0, 0, 1)); bg.setClearDepthActive(True)
-
-    # 2) игра (3D и её UI) в верхнюю часть окна
-    camera.display_region.setDimensions(x0, x0 + w, s, 1)
-    camera.ui_display_region.setDimensions(x0, x0 + w, s, 1)
-
-    # 3) мышь/тач: координаты считаем внутри области игры
-    M = type(mouse)
-    def mx(self):
-        p = base.win.get_pointer(0)
-        return 0 if not p.in_window else ((p.get_x() / window.size.x) - .5) / w * window.aspect_ratio
-    def my(self):
-        p = base.win.get_pointer(0)
-        return 0 if not p.in_window else -((p.get_y() / window.size.y) / w - .5)
-    M.x = property(mx, M.x.fset); M.y = property(my, M.y.fset)
-
-    # 4) полоса с кнопками: своя камера, единицы: x от -1 до 1
-    hs = 2 * s / A
-    root = NodePath('strip_root')
-    lens = OrthographicLens(); lens.setFilmSize(2, hs); lens.setNearFar(1, 100)
-    cam = NodePath(Camera('strip_cam')); cam.node().setLens(lens); cam.reparentTo(root); cam.setPos(0, 0, -10); cam.node().setScene(root)   # Ursina: система координат y-up, камера смотрит вдоль +Z
-    dr = win.makeDisplayRegion(0, 1, 0, s); dr.setSort(30); dr.setCamera(cam)
-    dr.setClearColorActive(True); dr.setClearColor((.05, .05, .08, 1)); dr.setClearDepthActive(True)
-    gap = .012
-    per = -(-len(keys) // rows)                       # кнопок в ряду
-    bw = (2 - gap * (per + 1)) / per; bh = (hs - gap * (rows + 1)) / rows
-    rects = []
-    for i, (label, k) in enumerate(keys):
-        r, c = divmod(i, per)
-        xl = -1 + gap + c * (bw + gap); xr = xl + bw
-        zt = hs / 2 - gap - r * (bh + gap); zb = zt - bh
-        cm = CardMaker(label); cm.setFrame(xl, xr, zb, zt)
-        card = root.attachNewNode(cm.generate()); card.setColor(.2, .2, .22, 1); card.setTwoSided(True)
-        card.setDepthTest(False); card.setDepthWrite(False)
-        tn = TextNode(label); tn.setText(label); tn.setAlign(TextNode.ACenter); tn.setTextColor(1, 1, 1, 1)
-        t = root.attachNewNode(tn); sc = min(bh * .34, bw * .8 / max(len(label), 2) * 1.5)
-        t.setScale(sc); t.setPos((xl + xr) / 2, (zb + zt) / 2 - sc * .3, -1)
-        rects.append((xl, xr, zb, zt, k, card))
-
-    class StripInput(Entity):
-        holding = None
-
-        def input(self, key):
-            if key == 'left mouse up' and self.holding:
-                k, card = self.holding; key_up(k); card.setColor(.2, .2, .22, 1); self.holding = None
-                return
-            if key != 'left mouse down':
-                return
-            p = win.get_pointer(0)
-            if not p.in_window:
-                return
-            fx = p.get_x() / win.getXSize() * 2 - 1
-            fy = p.get_y() / win.getYSize()
-            if fy < 1 - s:
-                return                              # тап по игре, не по полосе
-            fz = hs / 2 - (fy - (1 - s)) / s * hs   # координата z внутри полосы
-            for xl, xr, zb, zt, k, card in rects:
-                if xl <= fx <= xr and zb <= fz <= zt:
-                    card.setColor(.55, .55, .6, 1)
-                    if k in HOLD_KEYS:
-                        key_down(k); self.holding = (k, card)       # держим, пока палец на кнопке
-                    else:
-                        press_key(k)
-                        base.taskMgr.doMethodLater(.15, lambda t, c=card: c.setColor(.2, .2, .22, 1), 'strip_unpress')
-                    break
-    inp = StripInput(ignore_paused=True)
-    inp.strip_root = root
-    return inp
-
-
-def _overlay_keys(keys=None):
-    """Экранные кнопки клавиатуры внизу (кнопка KB слева сверху прячет/показывает панель).
-    keys: [('подпись', 'ключ ursina'), ...]. Работает только на телефоне/URSINA_TOUCH=1."""
-    import builtins
-    from ursina import Entity, Button, camera, color
-    keys = keys or [('ESC', 'escape'), ('ENT', 'enter'), ('UP', 'up arrow'), ('DN', 'down arrow'),
-                    ('LT', 'left arrow'), ('RT', 'right arrow'), ('TAB', 'tab'), ('BS', 'backspace'),
-                    ('1', '1'), ('2', '2'), ('3', '3'), ('4', '4')]
-
-    press = press_key
-
-    panel = Entity(parent=camera.ui, z=-5, ignore_paused=True)
-    step, x0 = .075, -.075 * (len(keys) - 1) / 2
-    for i, (label, k) in enumerate(keys):
-        b = Button(parent=panel, text=label, scale=(.07, .05), position=(x0 + i * step, -.45),
-                   color=color.rgba(255, 255, 255, 70), ignore_paused=True)
-        b.text_entity.scale *= .8
-        b.on_click = (lambda kk=k: press(kk))
-        b.key_name = k
-    panel.buttons = [c for c in panel.children]
-    toggle = Button(parent=camera.ui, text='KB', scale=(.06, .045), position=(-.84, .46), z=-5,
-                    color=color.rgba(255, 255, 255, 90), ignore_paused=True)
-    toggle.on_click = lambda: setattr(panel, 'enabled', not panel.enabled)
-    panel.toggle = toggle
-    return panel
+    """Compatibility wrapper; the implementation lives in ursina.mobile."""
+    return _mobile_module().virtual_keys(keys, frac=frac, strip=strip)
 
 
 def touch_controls(jump_key='space'):
-    """Экранный джойстик (WASD) слева и кнопка прыжка справа. Вызывать после Ursina(). Один палец."""
-    if not TOUCH:
-        return None
-    from ursina import Entity, Button, camera, mouse, color, held_keys, Vec2
-    class Touch(Entity):
-        def __init__(self):
-            super().__init__(parent=camera.ui, ignore_paused=True)
-            self.base = Entity(parent=self, model='circle', scale=.22, color=color.rgba(255, 255, 255, 40), position=(-.6, -.25))
-            self.knob = Entity(parent=self, model='circle', scale=.09, color=color.rgba(255, 255, 255, 130), position=self.base.position)
-            self.btn = Button(parent=self, text='A', scale=.13, position=(.65, -.25), color=color.rgba(255, 255, 255, 60))
-        def update(self):
-            for k in 'wasd': held_keys[k] = 0
-            held_keys[jump_key] = 1 if (mouse.left and self.btn.hovered) else 0
-            if mouse.left and mouse.x < 0 and not self.btn.hovered:
-                off = Vec2(mouse.x - self.base.x, mouse.y - self.base.y)
-                if off.length() > .1: off = off.normalized() * .1
-                self.knob.position = (self.base.x + off.x, self.base.y + off.y)
-                if off.y > .03: held_keys['w'] = 1
-                if off.y < -.03: held_keys['s'] = 1
-                if off.x > .03: held_keys['d'] = 1
-                if off.x < -.03: held_keys['a'] = 1
-            else:
-                self.knob.position = self.base.position
-    return Touch()
+    """Compatibility wrapper; the implementation lives in ursina.mobile."""
+    return _mobile_module().touch_controls(jump_key=jump_key)
 
 
 def _frames_dir(path):
@@ -966,19 +796,7 @@ def _port_source(src, touch=False, is_entry=False, keys=True, keylist=None):
                      lambda m: '%s%s.virtual_keys(%r)' % (m.group(1), m.group(2), keylist), new)
         if upd != new:
             new = upd; notes.append('virtual_keys: обновлён список клавиш')
-    if is_entry:
-        for flag, call, label in ((touch, 'ursina_mobile.touch_controls()', 'touch_controls()'),
-                                  (keys and keylist != [], 'ursina_mobile.virtual_keys(%s)' % (repr(keylist) if keylist else ''), 'virtual_keys(%s)' % ', '.join(keylist or []))):
-            if flag and call not in new and not (keylist and re.search(r'\.virtual_keys\(', new)):
-                try:
-                    for nd in ast.walk(ast.parse(new)):
-                        if (isinstance(nd, ast.Assign) and isinstance(nd.value, ast.Call)
-                                and getattr(nd.value.func, 'id', '') == 'Ursina'):
-                            ls = new.split('\n'); ls.insert(nd.end_lineno, ' ' * nd.col_offset + call)
-                            new = '\n'.join(ls); notes.append(label + ' после Ursina()'); break
-                except SyntaxError:
-                    pass
-    if new != src or (is_entry and 'import ursina_mobile' not in src) or re.search(r'\bursina_mobile\.', new):
+    if new != src or re.search(r'\\bursina_mobile\\.', new):
         new = _insert_import(new)
     return new, sorted(set(notes))
 
@@ -995,7 +813,15 @@ def cmd_port(args):
     if entry is None or not os.path.exists(entry):
         sys.exit('Не нашёл главный файл (с Ursina(...)). Укажи: port main.py')
     me = os.path.basename(__file__)
-    keylist = cmd_keys(exclude_wasd=touch and '--wasd' not in args, entry=entry) if keys else None
+    if keys:
+        cmd_keys(exclude_wasd=touch and '--wasd' not in args, entry=entry)
+    if not _ubuntu_ready():
+        sys.exit('Сначала настрой Ubuntu: python ursina_mobile.py setup')
+    py = f'{VENV}/bin/python'
+    code = ('from ursina.mobile_port import auto_port; '
+            f'print(auto_port(\'/app\', entry={entry!r}, touch_controls={touch!r}, '
+            f'virtual_keys={keys!r}, dry_run={dry!r}, backup={not dry!r}))')
+    _proot(f'cd /app && {py} -c {_q(code)}')
     changed, warn = 0, []
     for root, dirs, files in os.walk('.'):
         dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
@@ -1020,7 +846,7 @@ def cmd_port(args):
                     if not os.path.exists(bk):
                         os.makedirs(os.path.dirname(bk), exist_ok=True); open(bk, 'w', encoding='utf-8').write(src)
                     open(p, 'w', encoding='utf-8').write(new)
-    print(f'\nИзменено файлов: {changed}' + (' (dry-run, ничего не записано)' if dry else ', оригиналы в .port_backup/'))
+    print(f'\nAndroid-правки: {changed}' + (' (dry-run, ничего не записано)' if dry else ', оригиналы в .port_backup/'))
     for w in sorted(set(warn)):
         print('! ' + w)
     return entry
