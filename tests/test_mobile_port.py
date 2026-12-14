@@ -1,3 +1,6 @@
+import os
+import stat
+
 from ursina.mobile_port import auto_port
 
 
@@ -79,3 +82,16 @@ def test_multitouch_event_shape():
     assert event.id == 42
     assert (event.x, event.y) == (0.25, 0.75)
     assert (event.pixel_x, event.pixel_y) == (100, 300)
+
+
+def test_auto_port_preserves_file_permissions(tmp_path):
+    if os.name == 'nt':
+        return
+
+    entry = tmp_path / 'main.py'
+    entry.write_text('from ursina import *\\napp = Ursina()\\n', encoding='utf-8')
+    entry.chmod(0o754)
+
+    auto_port(tmp_path)
+
+    assert stat.S_IMODE(entry.stat().st_mode) == 0o754
