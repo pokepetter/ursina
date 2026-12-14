@@ -443,6 +443,7 @@ class Multitouch:
         self._xi = ct.CDLL(xi_name)
         self._display = None
         self._window = None
+        self._window_obj = None
         self._closed = False
         self.touches = {}
 
@@ -517,6 +518,7 @@ class Multitouch:
                     raise RuntimeError('create Ursina() before initializing Multitouch')
                 window = app.win
 
+            self._window_obj = window
             handle = window.getWindowHandle()
             self._window = int(handle.getIntHandle())
             if not self._window:
@@ -569,8 +571,8 @@ class Multitouch:
                 event_type = _TOUCH_EVENT_TYPES.get(cookie.evtype)
                 if event_type is None:
                     continue
-                width = int(self._window_size()[0])
-                height = int(self._window_size()[1])
+                width, height = self._window_size()
+                width, height = int(width), int(height)
                 pixel_x, pixel_y = float(data.event_x), float(data.event_y)
                 nx, ny = _touch_coordinates(pixel_x, pixel_y, width, height)
                 contact_id = int(data.detail)
@@ -585,11 +587,9 @@ class Multitouch:
         return events
 
     def _window_size(self):
-        from ursina import application
-        app = application.base or getattr(builtins, 'base', None)
-        if app is None or app.win is None:
+        if self._window_obj is None:
             raise RuntimeError('the Ursina window is no longer available')
-        return app.win.getXSize(), app.win.getYSize()
+        return self._window_obj.getXSize(), self._window_obj.getYSize()
 
     def close(self):
         """Release the X11 connection and forget active contacts."""
