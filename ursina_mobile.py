@@ -778,7 +778,7 @@ def _fix_paths(src):
     return new, changed
 
 
-def _port_source(src, touch=False, is_entry=False, keys=True, keylist=None):
+def _port_source(src):
     import ast, re
     notes = []
     new, nfix = _fix_paths(src)
@@ -791,11 +791,7 @@ def _port_source(src, touch=False, is_entry=False, keys=True, keylist=None):
     if n: notes.append(f'._texture.play() x{n}')
     new, n = re.subn(r'\bmouse\.velocity\b', 'ursina_mobile.mouse_velocity()', new)
     if n: notes.append(f'mouse.velocity x{n}')
-    if is_entry and keys and keylist and re.search(r'(?m)^\s*\w+\.virtual_keys\(.*\)\s*$', new):
-        upd = re.sub(r'(?m)^(\s*)(\w+)\.virtual_keys\(.*\)[ \t]*$',
-                     lambda m: '%s%s.virtual_keys(%r)' % (m.group(1), m.group(2), keylist), new)
-        if upd != new:
-            new = upd; notes.append('virtual_keys: обновлён список клавиш')
+
     if new != src or re.search(r'\\bursina_mobile\\.', new):
         new = _insert_import(new)
     return new, sorted(set(notes))
@@ -818,9 +814,9 @@ def cmd_port(args):
     if not _ubuntu_ready():
         sys.exit('Сначала настрой Ubuntu: python ursina_mobile.py setup')
     py = f'{VENV}/bin/python'
-    code = ('from ursina.mobile_port import auto_port; '
-            f'print(auto_port(\'/app\', entry={entry!r}, touch_controls={touch!r}, '
-            f'virtual_keys={keys!r}, dry_run={dry!r}, backup={not dry!r}))')
+    code = ("from ursina.mobile_port import auto_port; "
+            f"print(auto_port('/app', entry={entry!r}, touch_controls={touch!r}, "
+            f"virtual_keys={keys!r}, dry_run={dry!r}, backup={not dry!r}))")
     _proot(f'cd /app && {py} -c {_q(code)}')
     changed, warn = 0, []
     for root, dirs, files in os.walk('.'):
@@ -830,7 +826,7 @@ def cmd_port(args):
                 continue
             p = os.path.join(root, f); src = open(p, encoding='utf-8', errors='replace').read()
             try:
-                new, notes = _port_source(src, touch, os.path.normpath(p) == os.path.normpath(entry), keys, keylist)
+                new, notes = _port_source(src)
             except SyntaxError as e:
                 warn.append(f'{p}: пропущен (синтаксис: {e.msg})'); continue
             for pat, msg in ((r'os\.system|subprocess|keyboard|tkinter|os\.startfile|windll|winsound|msvcrt|winreg', 'внешние программы/tk/keyboard/Windows API не работают на Android'),
