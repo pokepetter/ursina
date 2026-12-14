@@ -5,7 +5,7 @@
     python ursina_mobile.py auto [main.py]   # ВСЁ САМО: установка -> порт -> видео -> запуск
     python ursina_mobile.py port [--touch] [--virtual-keys] [--dry]   # авто-правка кода (бэкап в .port_backup/)
         # --touch: джойстик WASD; --virtual-keys: дополнительно создать экранные кнопки клавиш
-    python ursina_mobile.py keys [--why] [--touch]   # какие клавиши использует игра (по ним строятся кнопки)
+    python ursina_mobile.py keys [--why] [--touch]   # анализ клавиш; кнопки добавляются только с --virtual-keys
     python ursina_mobile.py setup | run [main.py] | videos
     python ursina_mobile.py apk-init [--all-abis] | apk-build   # Android aab/apk (ПК, Python 3.13, экспериментально)
 
@@ -782,6 +782,8 @@ def cmd_port(args):
     detected_keys = []
     if keys:
         detected_keys = cmd_keys(exclude_wasd=touch and not wasd_keys, entry=entry)
+    else:
+        print('Экранные кнопки клавиш не добавляются: сохраняю существующее управление. Для добавления укажи --virtual-keys.')
     if not _ubuntu_ready():
         sys.exit('Сначала настрой Ubuntu: python ursina_mobile.py setup')
     py = f'{VENV}/bin/python'
