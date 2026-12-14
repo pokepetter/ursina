@@ -108,3 +108,13 @@ def test_auto_port_does_not_rewrite_standalone_launcher(tmp_path):
 
     assert launcher.read_text(encoding='utf-8') == original
     assert 'escape' not in report['keys']
+
+def test_auto_port_uses_explicit_key_list(tmp_path):
+    entry = tmp_path / 'main.py'
+    entry.write_text('from ursina import *\\napp = Ursina()\\n', encoding='utf-8')
+
+    report = auto_port(tmp_path, keys=['escape', 'space'])
+
+    updated = entry.read_text(encoding='utf-8')
+    assert report['keys'] == ['escape', 'space']
+    assert "_ursina_mobile.virtual_keys(['escape', 'space'])" in updated
