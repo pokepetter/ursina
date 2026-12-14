@@ -8,7 +8,7 @@ Panda3D.
 
 1. Install **Termux** (preferably from F-Droid or the official Termux releases).
 2. Install the **Termux:X11 APK** separately and open it at least once.
-3. Put `ursina_mobile.py` in the project directory beside `main.py`.
+3. Put `ursina_mobile.py` and `ursina_mobile_port.py` in the project directory beside `main.py`. The second file is the standalone source-port helper; newer Ursina package releases may include it automatically.
 
 ## First launch
 
@@ -28,7 +28,7 @@ the project directory with the same command.
 
 ## Touch input
 
-The launcher delegates source preparation to `ursina/mobile_port.py` and uses
+The launcher uses `ursina/mobile_port.py` when available, or the standalone `ursina_mobile_port.py` beside the launcher. It uses
 `ursina/mobile.py` as the single implementation of in-game touch controls.
 For games using ordinary Ursina keyboard input, it can add on-screen keys.
 The optional joystick/jump controls are available through the port command:
