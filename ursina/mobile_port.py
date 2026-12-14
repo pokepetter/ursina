@@ -207,11 +207,12 @@ def _transform(source, is_entry, keys, add_touch_controls):
 
 
 def auto_port(project='.', entry=None, *, touch_controls=False, virtual_keys=True,
-              dry_run=False, backup=True):
+              keys=None, dry_run=False, backup=True):
     """Prepare a project for touch input and return a change report.
 
     ``entry`` is the game script containing ``Ursina()`` (auto-detected when
-    omitted). Files are backed up under ``.port_backup`` before modification.
+    omitted). Pass ``keys`` to use a precomputed key list; otherwise keys are
+    inferred from the project. Files are backed up under ``.port_backup``.
     Set ``dry_run=True`` to inspect the proposed file list without writing.
     This is a conservative source helper, not a universal desktop-to-Android
     converter; platform-specific code still needs manual review.
@@ -220,7 +221,12 @@ def auto_port(project='.', entry=None, *, touch_controls=False, virtual_keys=Tru
     if not os.path.isdir(root):
         raise NotADirectoryError(root)
     entry_path = _find_entry(root, entry)
-    key_list = _detect_keys(root, exclude_wasd=touch_controls) if virtual_keys else []
+    if virtual_keys:
+        key_list = list(keys) if keys is not None else _detect_keys(root, exclude_wasd=touch_controls)
+        if any(not isinstance(key, str) or not key for key in key_list):
+            raise ValueError('keys must contain non-empty strings')
+    else:
+        key_list = []
     changed, skipped, warnings = [], [], []
 
     for path in _python_files(root):
