@@ -50,3 +50,32 @@ def test_auto_port_requires_entry_point(tmp_path):
         assert 'entry point' in str(error)
     else:
         raise AssertionError('expected FileNotFoundError')
+
+
+def test_multitouch_coordinate_normalization():
+    from ursina.mobile import _touch_coordinates
+
+    assert _touch_coordinates(0, 0, 100, 200) == (0.0, 0.0)
+    assert _touch_coordinates(50, 100, 100, 200) == (0.5, 0.5)
+    assert _touch_coordinates(120, -5, 100, 200) == (1.0, 0.0)
+
+
+def test_multitouch_coordinate_normalization_rejects_zero_size():
+    from ursina.mobile import _touch_coordinates
+
+    try:
+        _touch_coordinates(10, 10, 0, 100)
+    except ValueError as error:
+        assert 'dimensions' in str(error)
+    else:
+        raise AssertionError('expected ValueError')
+
+
+def test_multitouch_event_shape():
+    from ursina.mobile import TouchEvent
+
+    event = TouchEvent('begin', 42, 0.25, 0.75, 100, 300)
+    assert event.type == 'begin'
+    assert event.id == 42
+    assert (event.x, event.y) == (0.25, 0.75)
+    assert (event.pixel_x, event.pixel_y) == (100, 300)
