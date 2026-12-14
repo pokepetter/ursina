@@ -28,11 +28,10 @@ the project directory with the same command.
 
 ## Touch input
 
-The launcher enables the mobile touch setup when preparing the project.
-For games using ordinary Ursina keyboard input, it can add on-screen keys;
-touch controls are implemented once in `ursina/mobile.py`; the launcher delegates
-project preparation to `ursina/mobile_port.py`. The optional joystick/jump controls
-are available through the port command:
+The launcher delegates source preparation to `ursina/mobile_port.py` and uses
+`ursina/mobile.py` as the single implementation of in-game touch controls.
+For games using ordinary Ursina keyboard input, it can add on-screen keys.
+The optional joystick/jump controls are available through the port command:
 
 ```sh
 python ursina_mobile.py port --touch
