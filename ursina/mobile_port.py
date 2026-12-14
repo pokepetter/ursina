@@ -11,6 +11,7 @@ arbitrary desktop game will work on Android.
 import ast
 import os
 import shutil
+import stat
 import tempfile
 
 
@@ -242,10 +243,12 @@ def auto_port(project='.', entry=None, *, touch_controls=False, virtual_keys=Tru
                 os.makedirs(os.path.dirname(backup_path), exist_ok=True)
                 if not os.path.exists(backup_path):
                     shutil.copy2(path, backup_path)
+            original_mode = stat.S_IMODE(os.stat(path).st_mode)
             fd, temporary = tempfile.mkstemp(prefix='.ursina-mobile-', dir=os.path.dirname(path), text=True)
             try:
                 with os.fdopen(fd, 'w', encoding='utf-8', newline='') as stream:
                     stream.write(updated)
+                os.chmod(temporary, original_mode)
                 os.replace(temporary, path)
             finally:
                 if os.path.exists(temporary):
