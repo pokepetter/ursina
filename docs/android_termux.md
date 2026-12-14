@@ -30,7 +30,9 @@ the project directory with the same command.
 
 The launcher enables the mobile touch setup when preparing the project.
 For games using ordinary Ursina keyboard input, it can add on-screen keys;
-the optional joystick/jump controls are available through the port command:
+touch controls are implemented once in `ursina/mobile.py`; the launcher delegates
+project preparation to `ursina/mobile_port.py`. The optional joystick/jump controls
+are available through the port command:
 
 ```sh
 python ursina_mobile.py port --touch
@@ -62,7 +64,7 @@ universal Android touch backend.
 
 ## What the mobile modules do
 
-- `ursina_mobile.py` — standalone Android launcher and project workflow.
+- `ursina_mobile.py` — standalone Android launcher, environment setup, and video/runtime compatibility helpers. It delegates touch UI and source porting to the package modules.
 - `ursina/mobile.py` — in-game touch controls and XInput2 multitouch.
 - `ursina/mobile_port.py` — conservative source preparation used by
   `mobile.auto_port()`; it is not an Android environment installer.
