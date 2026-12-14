@@ -30,7 +30,7 @@ class OptionsMenu(Entity):
         self.bg.model = Quad(aspect=self.bg.scale.x/self.bg.scale.y, radius=.01)
         self.accessibility_menu = Entity(parent=self)
 
-        self.text_scale_slider = Slider(0, 2, default=self.text_scale, step=.1, dynamic=True, text='Text Size', parent=self.accessibility_menu, x=-.25)
+        self.text_scale_slider = Slider(0, 2, default=1, step=.1, dynamic=True, text='Text Size', parent=self.accessibility_menu, x=-.25)
         self.accessibility_menu.preview_text = Text(parent=self.text_scale_slider, position=Vec2(.55,0), text='Preview text', origin=(-.5,0))
         for t in [e for e in scene.entities if isinstance(e, Text)]:
             t.original_scale = t.scale
@@ -39,9 +39,9 @@ class OptionsMenu(Entity):
                 t.scale = t.original_scale * self.text_scale_slider.value
         self.text_scale_slider.on_value_changed = set_text_scale
 
-        from ursina.prefabs.checkbox import Checkbox
-        Text(parent=self.accessibility_menu, text='disable_screenshake', x=-.5)
-        disable_screenshake_checkbox = Checkbox(parent=self.accessibility_menu, label='disable_screenshake:', color=color.black, scale=.035)
+        # from ursina.prefabs.checkbox import Checkbox
+        # Text(parent=self.accessibility_menu, text='disable_screenshake', x=-.5)
+        # disable_screenshake_checkbox = Checkbox(parent=self.accessibility_menu, label='disable_screenshake:', color=color.black, scale=.035)
 
         for i, e in enumerate(self.accessibility_menu.children):
             e.y = .3 + (-i * button_spacing)
@@ -133,7 +133,7 @@ class OptionsMenu(Entity):
             fields_for_action = []
             for x in range(2):
                 field_content = ' ' if x >= len(value) else value[x]
-                field = Button(parent=self.controls_menu, text=f'{field_content}', scale=Vec2(.25,.035), origin=(-.5,0), text_origin=(-.5,0), text_size=.75, x=text.x+(max_width*text.scale.x)+(x*.275), y=text.y, color=color.hsv(0,0,.05,1), original=field_content)
+                field = Button(parent=self.controls_menu, text=f'{field_content}', scale=Vec2(.25,.035), origin=(-.5,0), text_origin=(-.5,0), text_size=.6, x=text.x+(max_width*text.scale.x)+(x*.275), y=text.y, color=color.hsv(0,0,.05,1), original=field_content)
                 fields_for_action.append(field)
                 field.text_entity.font = Text.default_monospace_font
                 field.text_entity.x += .025
@@ -300,6 +300,7 @@ if __name__ == '__main__':
     input_handler.bind('e',                         'open spell menu')
     input_handler.bind('e up',                      'close spell menu')
     input_handler.bind('f',                         'loot')
+    input_handler.bind('gamepad right shoulder up', 'loot')
 
     # test with multiple keys bound
     # input_handler.bind('q',                         'open radial menu')
