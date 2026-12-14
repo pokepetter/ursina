@@ -784,11 +784,12 @@ def cmd_port(args):
     if not _ubuntu_ready():
         sys.exit('Сначала настрой Ubuntu: python ursina_mobile.py setup')
     py = f'{VENV}/bin/python'
-    code = ("import os, sys; "
-            "local_root = '/app'; "
-            "source_module = os.path.join(local_root, 'ursina', 'mobile_port.py'); "
-            "sys.path.insert(0, local_root) if os.path.isfile(source_module) else None; "
-            "try: from ursina.mobile_port import auto_port\\n"
+    code = ("import os, sys\\n"
+            "local_root = '/app'\\n"
+            "source_module = os.path.join(local_root, 'ursina', 'mobile_port.py')\\n"
+            "if os.path.isfile(source_module): sys.path.insert(0, local_root)\\n"
+            "try:\\n"
+            "    from ursina.mobile_port import auto_port\\n"
             "except ModuleNotFoundError as error:\\n"
             "    if error.name != 'ursina.mobile_port': raise\\n"
             "    raise SystemExit('Installed Ursina has no ursina.mobile_port module. Run this launcher from the Ursina source checkout, or update Ursina to a release that includes mobile_port.') from error\\n"
