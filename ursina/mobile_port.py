@@ -46,6 +46,8 @@ def _find_entry(root, entry=None):
         return os.path.normpath(main)
 
     for path in _python_files(root):
+        if os.path.basename(path) in ('mobile_port.py', 'ursina_mobile.py'):
+            continue
         try:
             tree = ast.parse(_read(path))
         except (OSError, SyntaxError, UnicodeError):
