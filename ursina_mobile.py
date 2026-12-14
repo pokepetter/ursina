@@ -800,7 +800,7 @@ def cmd_port(args):
     for root, dirs, files in os.walk('.'):
         dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
         for f in files:
-            if not f.endswith('.py') or f == me:
+            if not f.endswith('.py') or f in (me, 'ursina_mobile_port.py'):
                 continue
             p = os.path.join(root, f); src = open(p, encoding='utf-8', errors='replace').read()
             try:
