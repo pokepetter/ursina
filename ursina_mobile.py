@@ -784,14 +784,14 @@ def cmd_port(args):
     if not _ubuntu_ready():
         sys.exit('Сначала настрой Ubuntu: python ursina_mobile.py setup')
     py = f'{VENV}/bin/python'
-    code = ("try:\\n"
-            "    from ursina.mobile_port import auto_port\\n"
-            "except ModuleNotFoundError as error:\\n"
-            "    if error.name not in ('ursina.mobile_port', 'ursina_mobile_port'): raise\\n"
-            "    try: from ursina_mobile_port import auto_port\\n"
-            "    except ModuleNotFoundError as helper_error:\\n"
-            "        if helper_error.name != 'ursina_mobile_port': raise\\n"
-            "        raise SystemExit('Missing ursina_mobile_port.py. Keep it beside ursina_mobile.py, or install an Ursina release that includes the mobile port helper.') from helper_error\\n"
+    code = ("try:\n"
+            "    from ursina.mobile_port import auto_port\n"
+            "except ModuleNotFoundError as error:\n"
+            "    if error.name not in ('ursina.mobile_port', 'ursina_mobile_port'): raise\n"
+            "    try: from ursina_mobile_port import auto_port\n"
+            "    except ModuleNotFoundError as helper_error:\n"
+            "        if helper_error.name != 'ursina_mobile_port': raise\n"
+            "        raise SystemExit('Missing ursina_mobile_port.py. Keep it beside ursina_mobile.py, or install an Ursina release that includes the mobile port helper.') from helper_error\n"
             f"print(auto_port('/app', entry={entry!r}, touch_controls={touch!r}, "
             f"virtual_keys={keys!r}, keys={detected_keys!r}, "
             f"dry_run={dry!r}, backup={not dry!r}))")
