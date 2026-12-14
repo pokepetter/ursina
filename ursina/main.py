@@ -62,10 +62,8 @@ class Ursina(ShowBase):
         if editor_ui_enabled is None:
             editor_ui_enabled = bool(application.development_mode)
 
-        if fullscreen is None and not application.development_mode:
-            fullscreen = True
-            if borderless is None:
-                borderless = True
+        fullscreen = True if (fullscreen is None and not application.development_mode) else fullscreen
+        borderless = True if borderless is None else borderless
 
         window._ready(title=title, icon=icon,
             borderless=borderless, fullscreen=fullscreen, size=size, forced_aspect_ratio=forced_aspect_ratio, position=position, vsync=vsync, window_type=window_type,
@@ -318,7 +316,6 @@ class Ursina(ShowBase):
 
         for key in bound_keys:
             mouse.input(key)
-
 
     def text_input(self, key):  # internal method for handling text input
         key_code = ord(key)
