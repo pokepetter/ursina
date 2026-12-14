@@ -3,8 +3,8 @@
 
 Как команда (Termux), в папке с игрой:
     python ursina_mobile.py auto [main.py]   # ВСЁ САМО: установка -> порт -> видео -> запуск
-    python ursina_mobile.py port [--touch] [--no-keys] [--dry]   # авто-правка кода (бэкап в .port_backup/)
-        # --touch: джойстик WASD; экранные кнопки клавиш (KB) добавляются по умолчанию
+    python ursina_mobile.py port [--touch] [--virtual-keys] [--dry]   # авто-правка кода (бэкап в .port_backup/)
+        # --touch: джойстик WASD; --virtual-keys: дополнительно создать экранные кнопки клавиш
     python ursina_mobile.py keys [--why] [--touch]   # какие клавиши использует игра (по ним строятся кнопки)
     python ursina_mobile.py setup | run [main.py] | videos
     python ursina_mobile.py apk-init [--all-abis] | apk-build   # Android aab/apk (ПК, Python 3.13, экспериментально)
@@ -767,7 +767,8 @@ def _port_source(src):
 
 def cmd_port(args):
     import difflib, re
-    touch, dry, keys = '--touch' in args, '--dry' in args, '--no-keys' not in args
+    touch, dry = '--touch' in args, '--dry' in args
+    keys = '--virtual-keys' in args
     wasd_keys = '--wasd' in args
     args = [a for a in args if not a.startswith('--')]
     entry = args[0] if args else ('main.py' if os.path.exists('main.py') else None)
