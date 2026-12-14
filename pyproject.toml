@@ -21,6 +21,7 @@ dependencies = [
 
 [tool.setuptools]
 include-package-data = false
+py-modules = ["ursina_mobile_port"]
 
 [tool.setuptools.dynamic]
 version = {attr = "ursina.__version__"}
