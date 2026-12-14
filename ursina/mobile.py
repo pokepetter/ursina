@@ -464,11 +464,11 @@ def touch_controls(jump_key='space'):
     return TouchControls()
 
 
-def auto_port(project='.', entry=None, *, touch_controls=False, virtual_keys=True, dry_run=False, backup=True):
+def auto_port(project='.', entry=None, *, touch_controls=False, virtual_keys=False, dry_run=False, backup=True):
     """Conservatively prepare a project for mobile input.
 
-    Detects keyboard keys, adds virtual controls after Ursina(), and
-    replaces mouse.velocity with mouse_velocity(). Source files are
+    Replaces mouse.velocity with mouse_velocity(). Virtual keyboard buttons
+    are opt-in via virtual_keys=True. Source files are
     backed up in .port_backup. Run once, then restart the game.
 
     Args:
