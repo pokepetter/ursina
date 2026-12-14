@@ -18,7 +18,7 @@ def test_auto_port_detects_keys_and_adds_controls(tmp_path):
     )
     entry.write_text(original, encoding='utf-8')
 
-    report = auto_port(tmp_path, touch_controls=True)
+    report = auto_port(tmp_path, touch_controls=True, virtual_keys=True)
 
     updated = entry.read_text(encoding='utf-8')
     assert report['changed'] == ['main.py']
@@ -38,7 +38,7 @@ def test_auto_port_dry_run_does_not_write(tmp_path):
     original = 'from ursina import *\napp = Ursina()\n'
     entry.write_text(original, encoding='utf-8')
 
-    report = auto_port(tmp_path, dry_run=True)
+    report = auto_port(tmp_path, virtual_keys=True, dry_run=True)
 
     assert report['dry_run'] is True
     assert report['changed'] == ['main.py']
@@ -92,7 +92,7 @@ def test_auto_port_preserves_file_permissions(tmp_path):
     entry.write_text('from ursina import *\napp = Ursina()\n', encoding='utf-8')
     entry.chmod(0o754)
 
-    auto_port(tmp_path)
+    auto_port(tmp_path, virtual_keys=True)
 
     assert stat.S_IMODE(entry.stat().st_mode) == 0o754
 
@@ -117,8 +117,19 @@ def test_auto_port_uses_explicit_key_list(tmp_path):
     entry = tmp_path / 'main.py'
     entry.write_text('from ursina import *\napp = Ursina()\n', encoding='utf-8')
 
-    report = auto_port(tmp_path, keys=['escape', 'space'])
+    report = auto_port(tmp_path, keys=['escape', 'space'], virtual_keys=True)
 
     updated = entry.read_text(encoding='utf-8')
     assert report['keys'] == ['escape', 'space']
     assert "_ursina_mobile.virtual_keys(['escape', 'space'])" in updated
+
+
+def test_auto_port_does_not_add_virtual_keys_by_default(tmp_path):
+    entry = tmp_path / 'main.py'
+    entry.write_text("from ursina import *\\napp = Ursina()\\n", encoding='utf-8')
+
+    report = auto_port(tmp_path)
+
+    assert report['keys'] == []
+    assert report['changed'] == []
+    assert entry.read_text(encoding='utf-8') == "from ursina import *\\napp = Ursina()\\n"
