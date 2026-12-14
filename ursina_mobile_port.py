@@ -206,13 +206,14 @@ def _transform(source, is_entry, keys, add_touch_controls):
     return result, notes
 
 
-def auto_port(project='.', entry=None, *, touch_controls=False, virtual_keys=True,
+def auto_port(project='.', entry=None, *, touch_controls=False, virtual_keys=False,
               keys=None, dry_run=False, backup=True):
     """Prepare a project for touch input and return a change report.
 
     ``entry`` is the game script containing ``Ursina()`` (auto-detected when
-    omitted). Pass ``keys`` to use a precomputed key list; otherwise keys are
-    inferred from the project. Files are backed up under ``.port_backup``.
+    omitted). Virtual keyboard buttons are opt-in; set ``virtual_keys=True``
+    to add them. Pass ``keys`` to use a precomputed key list; otherwise keys
+    are inferred from the project. Files are backed up under ``.port_backup``.
     Set ``dry_run=True`` to inspect the proposed file list without writing.
     This is a conservative source helper, not a universal desktop-to-Android
     converter; platform-specific code still needs manual review.
