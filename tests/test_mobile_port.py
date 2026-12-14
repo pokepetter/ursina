@@ -99,10 +99,10 @@ def test_auto_port_preserves_file_permissions(tmp_path):
 
 def test_auto_port_does_not_rewrite_standalone_mobile_tools(tmp_path):
     entry = tmp_path / 'main.py'
-    entry.write_text("from ursina import *\\napp = Ursina()\\n", encoding='utf-8')
+    entry.write_text("from ursina import *\napp = Ursina()\n", encoding='utf-8')
     launcher = tmp_path / 'ursina_mobile.py'
     helper = tmp_path / 'ursina_mobile_port.py'
-    original = "from ursina import *\\napp = Ursina()\\nif key == 'escape': pass\\n"
+    original = "from ursina import *\napp = Ursina()\nif key == 'escape': pass\n"
     launcher.write_text(original, encoding='utf-8')
     helper.write_text(original, encoding='utf-8')
 
