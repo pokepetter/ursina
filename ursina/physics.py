@@ -436,11 +436,11 @@ class PhysicsEntity:
         self.node.setAngularDamping(value)
 
     def gravity_getter(self):
+        """Return this body's gravity vector."""
         return Vec3(*self.node.getGravity())
 
     def gravity_setter(self, value):
-        # A plain number (e.g. 9.81 or 0) is treated as a downward vector.
-        # A Vec3 is used as-is.
+        """Set gravity using a downward scalar or a Vec3 vector."""
         if isinstance(value, (float, int)):
             value = Vec3.down * value
         self._gravity = value
