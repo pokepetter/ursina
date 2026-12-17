@@ -1,5 +1,5 @@
 from ursina import Entity, camera, Text, Vec2, mouse, color, floor, clamp, time, held_keys, destroy, curve
-import pyperclip
+from ursina import clipboard
 
 from ursina.string_utilities import multireplace
 # from tree_view import TreeView
@@ -642,18 +642,18 @@ class TextField(Entity):
         if key in self.shortcuts['copy']:# TODO
             selectedText = self.get_selected()
             if selectedText:
-                pyperclip.copy(selectedText)
+                clipboard.copy(selectedText)
                 # print('-----copy:', selectedText)
 
         if key in self.shortcuts['paste']:# TODO
             if self.selection:
                 self.delete_selected()
-            self.add_text(pyperclip.paste())
+            self.add_text(clipboard.paste())
 
         if key in self.shortcuts['cut']:# TODO
             selectedText = self.get_selected()
             if selectedText:
-                pyperclip.copy(selectedText)
+                clipboard.copy(selectedText)
                 self.delete_selected()
                 # print('-----cut:', selectedText)
 
