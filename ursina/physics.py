@@ -1,5 +1,5 @@
 from panda3d.core import BitMask32, TransformState
-from panda3d.bullet import BulletRigidBodyNode, BulletPlaneShape, BulletBoxShape, BulletSphereShape, BulletCylinderShape, BulletCapsuleShape, BulletConeShape, XUp, YUp, ZUp, BulletTriangleMesh, BulletTriangleMeshShape, BulletDebugNode, BulletWorld
+from panda3d.bullet import BulletRigidBodyNode, BulletPlaneShape, BulletBoxShape, BulletSphereShape, BulletCylinderShape, BulletCapsuleShape, BulletConeShape, XUp, YUp, ZUp, BulletTriangleMesh, BulletTriangleMeshShape, BulletConvexHullShape, BulletDebugNode, BulletWorld
 from ursina.scripts.property_generator import generate_properties_for_class
 from ursina.entity import Entity
 from ursina import scene, time, color
@@ -70,6 +70,14 @@ def MeshCollider(mesh):
     output = BulletTriangleMesh()
     output.addGeom(geom_target)
     return BulletTriangleMeshShape(output, dynamic=False)
+
+def ConvexHullCollider(mesh):   # wraps the mesh in a convex shape. unlike MeshCollider, it works for moving (mass > 0) bodies.
+    output = BulletConvexHullShape()
+    for geom_node_path in mesh.findAllMatches('**/+GeomNode'):
+        transform = geom_node_path.getTransform(mesh)
+        for geom in geom_node_path.node().getGeoms():
+            output.addGeom(geom, transform)
+    return output
 
 
 _line_model = Mesh(vertices=[Vec3(0,0,0), Vec3(0,0,1)], mode='line')
@@ -468,7 +476,7 @@ class PhysicsEntity:
         if value and self.collider:
             self.rb.node.removeShape(value)
 
-        if isinstance(value, BulletPlaneShape | BulletBoxShape | BulletSphereShape | BulletCylinderShape | BulletCapsuleShape | BulletConeShape | BulletTriangleMeshShape):
+        if isinstance(value, BulletPlaneShape | BulletBoxShape | BulletSphereShape | BulletCylinderShape | BulletCapsuleShape | BulletConeShape | BulletTriangleMeshShape | BulletConvexHullShape):
             self._collider = value
 
         if isinstance(value, str) and value not in ('box', 'sphere', 'capsule', 'mesh'):
@@ -547,7 +555,7 @@ if __name__ == '__main__':
     app = Ursina(borderless=False)
 
     from ursina import *
-    from ursina.physics import raycast, CapsuleCollider, BoxCollider, MeshCollider
+    from ursina.physics import raycast, CapsuleCollider, BoxCollider, MeshCollider, ConvexHullCollider
     # Entity = PhysicsEntity
 
     class Player(PhysicsEntity):
@@ -627,6 +635,7 @@ if __name__ == '__main__':
 
     icosphere = PhysicsEntity(model='icosphere', collider='mesh', scale=4, x=10, z=0, y=2, color=color.violet)
     icosphere_2 = PhysicsEntity(model='icosphere', collider='mesh', scale=.5, color=color.green)
+    falling_cone = PhysicsEntity(model=Cone(), collider=ConvexHullCollider(Cone()), x=4, y=8, color=color.yellow, mass=1)
 
     e = PhysicsEntity(z=-2)
     sphere = PhysicsEntity(parent=e, model='icosphere', collider='sphere', x=-4, scale=3, color=color.blue, )
