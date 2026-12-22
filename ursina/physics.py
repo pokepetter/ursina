@@ -140,7 +140,7 @@ def raycast(origin, direction: Vec3 = Vec3(0, 0, 1), distance=9999,
 from ursina import Vec2, Default
 @generate_properties_for_class()
 class PhysicsEntity:
-    rb_reserved_args = ('mass', 'kinematic', 'friction', 'mask', 'world', 'lock_axis', 'lock_rotation', 'velocity',
+    rb_reserved_args = ('mass', 'kinematic', 'friction', 'mask', 'world', 'lock_axis', 'lock_rotation', 'velocity', 'gravity',
                 # 'rotation', 'rotation_x', 'rotation_y', 'rotation_z',  # for some reason setting the rigidbody's rotation makes it choppy, so only do it for kinematic bodies..
                 )
     # Copy animation functions from Entity
@@ -174,7 +174,7 @@ class PhysicsEntity:
     add_script = Entity.add_script
     get_descendants = Entity.get_descendants
 
-    def __init__(self, mass=0, kinematic=None, friction=.5, mask=0x1, collider=None, world=physics_handler.world, lock_axis=Vec3.zero, lock_rotation=Vec3.zero,
+    def __init__(self, mass=0, gravity=None, kinematic=None, friction=.5, mask=0x1, collider=None, world=physics_handler.world, lock_axis=Vec3.zero, lock_rotation=Vec3.zero,
             enabled=True,
             # parent=scene,
             **kwargs):
@@ -224,6 +224,13 @@ class PhysicsEntity:
         self.lock_axis = lock_axis
 
         self.enabled = enabled
+
+        # Per-body gravity must be set AFTER the body is attached to the world
+        # (self.enabled = enabled attaches it), otherwise the world gravity
+        # overrides it. See gravity_setter for the scalar/Vec3 handling.
+        if gravity is not None:
+            self.gravity = gravity
+
         self.ignore = False
         self.ignore_input = False
         self.collision = True
@@ -418,6 +425,7 @@ class PhysicsEntity:
         return self.node.getMass()
     def mass_setter(self, value):
         self.node.setMass(value)
+        self.node.setActive(True)  # wake the body so a runtime mass change takes effect
 
     def friction_getter(self):
         return self.node.getFriction()
@@ -426,6 +434,16 @@ class PhysicsEntity:
 
     def rotational_friction_setter(self, value):
         self.node.setAngularDamping(value)
+
+    def gravity_getter(self): # Get this body's gravity.
+        return Vec3(*self.node.getGravity())
+
+    def gravity_setter(self, value): # Set gravity using a scalar or Vec3.
+        if isinstance(value, (float, int)):
+            value = Vec3.down * value
+        self._gravity = value
+        self.node.setGravity(value)
+        self.node.setActive(True)  # wake the body so a runtime gravity change takes effect
 
     def lock_axis_setter(self, value:Vec3):
         self._lock_axis = value
@@ -666,5 +684,9 @@ if __name__ == '__main__':
     physics_handler.gravity = 50
     physics_handler.show_debug = True
     print('----------------------------', physics_handler.show_debug)
+
+    # Compare bodies with different gravity.
+    PhysicsEntity(model='cube', x=-2, y=8, color=color.orange, mass=1, collider='box', gravity=9.81)
+    PhysicsEntity(model='cube', x=2, y=8, color=color.azure, mass=1, collider='box', gravity=2)
 
     app.run()
