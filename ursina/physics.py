@@ -435,12 +435,10 @@ class PhysicsEntity:
     def rotational_friction_setter(self, value):
         self.node.setAngularDamping(value)
 
-    def gravity_getter(self):
-        """Return this body's gravity vector."""
+    def gravity_getter(self): # Get this body's gravity.
         return Vec3(*self.node.getGravity())
 
-    def gravity_setter(self, value):
-        """Set gravity using a downward scalar or a Vec3 vector."""
+    def gravity_setter(self, value): # Set gravity using a scalar or Vec3.
         if isinstance(value, (float, int)):
             value = Vec3.down * value
         self._gravity = value
@@ -686,5 +684,9 @@ if __name__ == '__main__':
     physics_handler.gravity = 50
     physics_handler.show_debug = True
     print('----------------------------', physics_handler.show_debug)
+
+    # Compare bodies with different gravity.
+    PhysicsEntity(model='cube', x=-2, y=8, color=color.orange, mass=1, collider='box', gravity=9.81)
+    PhysicsEntity(model='cube', x=2, y=8, color=color.azure, mass=1, collider='box', gravity=2)
 
     app.run()
