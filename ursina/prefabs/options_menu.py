@@ -186,7 +186,7 @@ class OptionsMenu(Entity):
             for action in actions:
                 ui_map.setdefault(action, []).append(key)
         for action_name, bindings in ui_map.items():
-            print(action_name, bindings)
+            # print(action_name, bindings)
             row = self.rebind_fields.get(action_name, None)
             if not row:
                 continue
@@ -265,12 +265,13 @@ class OptionsMenu(Entity):
         allowed = dict(input_handler=input_handler, window=window, Audio=Audio, audio=audio, set=set)
         with settings_file_path.open('r') as f:
             data = f.read()
-            print('data:', data)
+            # print('data:', data)
 
         exec(data, {'__builtins__': {}, '__name__':'exec'}, allowed)
         self.text_scale = allowed.get('text_scale', 1.0)
         print('load text_scale:', allowed.get('text_scale', None))
         self.language = allowed.get('language', None)
+        print('loaded settings from:', settings_file_path)
 
         self.refresh_keybind_ui()
         self.vsync_toggle.value = 'On' if window.vsync else 'Off'
