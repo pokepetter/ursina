@@ -59,8 +59,9 @@ def play(track_name, fade_out_duration=2, start=0, volume=1, track_group:Literal
 
     if not prev_track:  # if no music/ambiance playing, start immediately
         # if tracks.get('current_track', None):
-        tracks[current_track].play(start)
-        tracks[current_track].volume = volume
+        if track_name:
+            tracks[current_track].play(start)
+            tracks[current_track].volume = volume
         return
 
     # fade out prev track and play new one after
