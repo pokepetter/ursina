@@ -2,6 +2,7 @@ import sys
 
 from ursina import application
 from ursina.scene import instance as scene
+from ursina.camera import instance as camera
 from ursina.ursinastuff import invoke
 from ursina.sequence import Sequence
 
@@ -19,10 +20,17 @@ def destroy(entity, delay=0, unscaled=True, ignore_paused=False, force_destroy=F
     # return Sequence(Wait(delay), Func(_destroy, entity), auto_destroy=True, started=True)
 
 
-def _destroy(entity, force_destroy=False):
+def _destroy(entity, force_destroy=False, destroy_descendants=True):
     # from ursina import camera
     if not entity:
         return
+
+    # if the entity has descendants that should be eternal, don't destroy them, but reparent them to scene or camera.ui instead
+    if not force_destroy:
+        fallback_parent = scene if not entity.has_ancestor(camera.ui) else camera.ui
+        for d in entity.get_descendants():
+            if d.eternal:
+                d.world_parent = fallback_parent
 
     if entity.eternal and not force_destroy:
         return
