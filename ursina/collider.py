@@ -121,7 +121,7 @@ class MeshCollider(Collider):
                                 vertex_reader.setRow(vi)
                                 verts.append(vertex_reader.getData3())
 
-            for i in range(0, len(verts)-3, 3):
+            for i in range(0, len(verts)-2, 3):
                 p = CollisionPolygon(Vec3(verts[i+2]), Vec3(verts[i+1]), Vec3(verts[i]))
                 self.collision_polygons.append(p)
 
