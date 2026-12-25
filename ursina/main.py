@@ -350,13 +350,13 @@ class Ursina(ShowBase):
         self.taskMgr.step()
 
 
-    def run(self, info=True):
+    def run(self):
         if application.show_ursina_splash:
             from ursina.prefabs.splash_screen import UrsinaSplashScreen
             application.ursina_splash = UrsinaSplashScreen()
 
         application.load_settings()
-        if info:
+        if application.development_mode:
             print('os:', platform.system())
             import sys
             print(f'python version: {sys.version}')
