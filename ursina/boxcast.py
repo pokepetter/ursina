@@ -20,7 +20,11 @@ def boxcast(origin, direction=(0,0,1), distance=9999, thickness=(1,1), traverse_
     _boxcast_box.always_on_top = debug
     _boxcast_box.visible = debug
 
-    _boxcast_box.look_at(origin + direction)
+    # not look_at(), that one starts from the rotation of the previous boxcast
+    target = Vec3(*(origin + direction))
+    y = (target - _boxcast_box.position).normalized().y
+    # use another up when cast (almost) straight up or down, otherwise rounding errors decide which way the box is turned
+    _boxcast_box.lookAt(target, Vec3.up if abs(y) < .999 else Vec3(0, 0, -y))
     hit_info = _boxcast_box.intersects(traverse_target=traverse_target, ignore=ignore)
 
     if debug:
