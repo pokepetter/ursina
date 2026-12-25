@@ -19,7 +19,6 @@ class Window(WindowProperties):
     def _ready(self, title, icon, borderless, fullscreen, size, forced_aspect_ratio, position, vsync, editor_ui_enabled, window_type, render_mode):
         loadPrcFileData('', f'window-title {title}')
         loadPrcFileData('', f'undecorated {borderless}')
-        loadPrcFileData('', f'sync-video {vsync}')
         loadPrcFileData('', 'coordinate-system y-up-left')
         loadPrcFileData('', 'textures-auto-power-2 #t')
         # loadPrcFileData('', 'framebuffer-alpha #t')
@@ -83,13 +82,14 @@ class Window(WindowProperties):
         self.bottom = Vec2(0, -.5)
         self.center = Vec2(0, 0)
         self._fullscreen = fullscreen
+        self.vsync = vsync
+        print('.......... start window vsync:', vsync)
 
 
     def apply_settings(self):
         self.forced_aspect_ratio = None # example: window.forced_aspect_ratio = 16/9
         self.always_on_top = False
 
-        self.vsync = True   # can't be set during play
         # self.borderless = borderless
 
         # if size:
@@ -558,7 +558,7 @@ if __name__ == '__main__':
         title='Ursina',
         # borderless=False,
         # borderless=True,
-        # fullscreen=True,
+        fullscreen=True,
         # show_ursina_splash=True,
         # development_mode=False,
         # vsync = False,
