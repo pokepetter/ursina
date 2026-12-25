@@ -39,7 +39,7 @@ Also install any of the optional dependencies you want from the list below,
 or install them all with:
 
 ```
-pip install ursina[extras]
+pip install ursina[extra]
 ```
 
 
@@ -57,7 +57,8 @@ Where 3.xx is the version you want to target.
   * pillow, for texture manipulation
   * psd-tools, for converting .psd files
   * blender, for converting .blend files
-  * pyperclip, for copy/pasting
+  * pyperclip, for system copy/pasting (optional)
+  * screeninfo, to read the monitor size (optional)
 
 
 ## Examples
@@ -125,6 +126,7 @@ app.run()                     # opens a window and starts the game.
       - List of Ursina's functions, classes and assets.
    * [Samples](https://pokepetter.github.io/ursina/samples.html)
       - Small example games.
+   * [Mobile / Android (Termux) setup](docs/android_termux.md)
 
 Found a bug? Posting it in [Issues](https://github.com/pokepetter/ursina/issues).
 Fixed a bug? Make a [pull request](https://github.com/pokepetter/ursina/pulls).

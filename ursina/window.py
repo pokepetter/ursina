@@ -1,7 +1,11 @@
 import sys
 
 from panda3d.core import WindowProperties, loadPrcFileData
-from screeninfo import get_monitors
+try:
+    from screeninfo import get_monitors
+except ImportError:     # screeninfo is optional, it is not available on every platform (e.g. Android)
+    def get_monitors():
+        return []
 
 from ursina import application, color, input_handler
 from ursina.scripts.property_generator import generate_properties_for_class
@@ -429,6 +433,11 @@ class Window(WindowProperties):
         # print('----------------------', value, self._fullscreen)
         self._fullscreen = value
         if application.window_type == 'none':
+            return
+
+        if value and not self.main_monitor:
+            print_warning('Can\'t enter fullscreen, no monitor information available (is screeninfo installed?)')
+            self._fullscreen = False
             return
 
         print('set fullscreen to', value)
