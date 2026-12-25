@@ -15,6 +15,7 @@ class MenuButton(Button):
 button_spacing = .05
 
 class OptionsMenu(Entity):
+    already_loaded_settings = False # make sure settings only load once even if we have multiple instances, for example one from the main menu and on from the in-game menu.
     default_values = dict(parent=camera.ui)
     def __init__(self, z=-100, save_folder:Path=None, settings_file_name='override_settings.ursina_options', on_close:callable=Func(print,'on_close not assigned'), **kwargs):
         Entity.ignore_paused = True
@@ -253,7 +254,9 @@ class OptionsMenu(Entity):
             dictionary[key] = set()
         dictionary[key].add(value)
 
-    def load_options(self):
+    def load_options(self, force_reload=False):
+        if __class__.already_loaded_settings and not force_reload:
+            return
         if not self.save_folder:
             print_warning('options not loaded, save_folder not set')
             return
@@ -275,6 +278,7 @@ class OptionsMenu(Entity):
 
         self.refresh_keybind_ui()
         self.vsync_toggle.value = 'On' if window.vsync else 'Off'
+        __class__.already_loaded_settings = True
 
 
 if __name__ == '__main__':
