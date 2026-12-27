@@ -9,7 +9,7 @@ An easy to use game engine/framework for python.
 [![Trailer](/docs/ursina_trailer_preview.webp)](https://youtu.be/j71j88oCTNo)
 
 ## Getting Started
-1) Install [Python 3.10 or newer.](https://www.python.org/downloads/release/python-3100)
+1) Install [Python 3.12 or newer.](https://www.python.org/downloads/)
 
 2) Open cmd/terminal and type:
 
@@ -35,11 +35,10 @@ pip install --editable .
 ```
 
 
-Also install any of the optional dependencies you want from the list below,
-or install them all with:
+To install the optional Python dependencies from `pyproject.toml`, use:
 
 ```
-pip install ursina[extras]
+pip install "ursina[extra]"
 ```
 
 
@@ -52,7 +51,7 @@ Where 3.xx is the version you want to target.
 
 
 ## Dependencies
-  * python 3.10+
+  * python 3.12+
   * panda3d
   * pillow, for texture manipulation
   * psd-tools, for converting .psd files
