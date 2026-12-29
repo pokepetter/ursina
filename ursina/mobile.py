@@ -464,35 +464,6 @@ def touch_controls(jump_key='space'):
     return TouchControls()
 
 
-def auto_port(project='.', entry=None, *, touch_controls=False, virtual_keys=False, dry_run=False, backup=True):
-    """Conservatively prepare a project for mobile input.
-
-    Replaces mouse.velocity with mouse_velocity(). Virtual keyboard buttons
-    are opt-in via virtual_keys=True. Source files are
-    backed up in .port_backup. Run once, then restart the game.
-
-    Args:
-        project: Project directory to scan.
-        entry: Main Python file; auto-detected when omitted.
-        touch_controls: Also add the on-screen WASD joystick and jump button.
-        virtual_keys: Add buttons for keyboard keys detected in the project.
-        dry_run: Report changes without writing files.
-        backup: Save originals under .port_backup before editing.
-
-    Returns:
-        A report dictionary with changed files, detected keys, and warnings.
-    """
-    from ursina.mobile_port import auto_port as _auto_port
-
-    return _auto_port(
-        project,
-        entry,
-        touch_controls=touch_controls,
-        virtual_keys=virtual_keys,
-        dry_run=dry_run,
-        backup=backup,
-    )
-
 
 # XInput2 multi-touch -------------------------------------------------------
 
