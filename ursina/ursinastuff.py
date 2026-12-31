@@ -1,5 +1,7 @@
 import sys
 import os
+import inspect
+import linecache
 
 from ursina import application
 from ursina.scene import instance as scene
@@ -145,11 +147,6 @@ def print_on_screen(text, position=(0,0), origin=(-.5,.5), scale=1, duration=1, 
     return text_entity
 
 
-import traceback
-from inspect import getframeinfo, stack
-import ast
-import textwrap
-import inspect
 
 def _test(result):
     if callable(result):
@@ -218,7 +215,41 @@ def _test(result):
         return False
 
 
+def find_entity_creation(self):
+    entity_init_codes = set()
 
+    for cls in type(self).__mro__:
+        init = cls.__dict__.get('__init__')
+        code = getattr(init, '__code__', None)
+
+        if code:
+            entity_init_codes.add(code)
+
+    # Skip PostInitCaller.__call__
+    entity_init_codes.add(PostInitCaller.__call__.__code__)
+
+    frame = inspect.currentframe().f_back
+
+    try:
+        while frame:
+            if frame.f_code in entity_init_codes:
+                frame = frame.f_back
+                continue
+
+            filename = frame.f_code.co_filename
+            lineno = frame.f_lineno
+
+            return {
+                'filename': filename,
+                'lineno': lineno,
+                'code': linecache.getline(filename, lineno).strip(),
+                'function': frame.f_code.co_name,
+            }
+
+        return None
+
+    finally:
+        del frame
 
 # define a new metaclass which overrides the "__call__" function
 class PostInitCaller(type):

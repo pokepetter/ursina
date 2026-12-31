@@ -1,6 +1,7 @@
-from pathlib import Path
 from textwrap import dedent
+from typing import TYPE_CHECKING as tc
 from typing import Literal
+from pathlib import Path
 
 from panda3d.core import CullFaceAttrib, MovieTexture, NodePath, Quat, TextureStage, TransparencyAttrib
 from panda3d.core import Shader as Panda3dShader
@@ -17,13 +18,13 @@ from ursina.scene import instance as scene
 from ursina.scripts.every_decorator import every, get_class_name
 from ursina.sequence import Func, Sequence, Wait
 from ursina.shader import Shader
-from ursina.shaders.unlit_shader import unlit_shader, color_shader
+from ursina.shaders.unlit_shader import color_shader, unlit_shader
 from ursina.shaders.unlit_with_fog_shader import unlit_with_fog_shader
 from ursina.string_utilities import print_warning
 from ursina.texture import Texture
 from ursina.texture_importer import load_texture
 from ursina.ursinamath import Bounds, lerp
-from ursina.ursinastuff import Default, PostInitCaller, after
+from ursina.ursinastuff import Default, PostInitCaller, after, find_entity_creation
 from ursina.vec2 import Vec2
 from ursina.vec3 import Vec3
 from ursina.vec4 import Vec4
@@ -53,7 +54,7 @@ class Entity(NodePath, metaclass=PostInitCaller):
         position=Vec3(0,0,0),
         rotation=Vec3(0,0,0),
         scale=Vec3(1,1,1),
-        model='',
+        model:str|Path|Mesh='',
         origin=Vec3(0,0,0),
         shader=Default,
         color=color.white,
@@ -124,47 +125,15 @@ class Entity(NodePath, metaclass=PostInitCaller):
 
 
         self.line_definition = None
+        self.clickable_link = None
 
         if application.trace_entity_definition and add_to_scene_entities or (not _Ursina_instance and _warn_if_ursina_not_instantiated and add_to_scene_entities):
-            from inspect import getframeinfo, stack
-            from pathlib import Path
-            import ast
 
-            caller = None
-
-            for frame in stack()[1:]:
-                info = getframeinfo(frame.frame)
-
-                if not info.code_context:
-                    continue
-
-                line = info.code_context[0].strip()
-
-                # We want the user's assignment line:
-                # test_entityyyyy = Entity()
-                if 'Entity(' in line and 'super' not in line:
-                    caller = info
-                    break
-
+            caller = find_entity_creation(self)
             if caller:
                 self.line_definition = caller
-                self.code_context = caller.code_context[0].strip()
-
-                try:
-                    tree = ast.parse(self.code_context)
-
-                    for node in ast.walk(tree):
-                        if isinstance(node, ast.Assign):
-                            if isinstance(node.targets[0], ast.Name):
-                                self.name = node.targets[0].id
-                                break
-
-                            if isinstance(node.targets[0], ast.Attribute):
-                                self.name = node.targets[0].attr
-                                break
-
-                except Exception:
-                    pass
+                self.clickable_link = (f"\033[90m{caller['filename']}:{caller['lineno']}:\033[0m")
+                self.code_context = caller['code']
 
                 if application.print_entity_definition:
                     print(f'  File "{caller.filename}", line {caller.lineno}')
@@ -245,7 +214,6 @@ class Entity(NodePath, metaclass=PostInitCaller):
 
         for loose_child in self.loose_children:
             loose_child.enabled = value
-
 
 
     def model_setter(self, value):  # set model with model='model_name' (without file type extension)
@@ -1621,7 +1589,7 @@ if __name__ == '__main__':
 
     application.trace_entity_definition = True
     test_entityyyyy = Entity()
-    [print('-------------', e) for e in scene.entities]
+    [print('-------------', e.clickable_link) for e in scene.entities]
     # e = Entity(model='quad', color=color.orange, position=(0,0,1), scale=1.5, rotation=(0,0,45), texture='brick')
 
     # '''example of inheriting Entity'''
