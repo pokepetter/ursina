@@ -22,6 +22,7 @@ class ClassInfo:
         self.properties = []
         self.examples = []
         self.line_number = None
+        self.decorators = []
 
 class ModuleInfo:
     def __init__(self):
@@ -220,6 +221,8 @@ def analyze_module(source_code: str, path:Path=None) -> ModuleInfo:
             module_info.classes.append(class_info)
             class_info.name = node.name
             class_info.base_classes = [ast.unparse(base) for base in node.bases] if node.bases else []
+            class_info.decorators = [ast.unparse(d) for d in node.decorator_list]
+
 
 
             for statement in node.body:
@@ -275,7 +278,7 @@ def get_all_modules_in_package(package):
     modules = []
     for _importer, modname, _ispkg in pkgutil.walk_packages(package.__path__, package.__name__ + "."):
         try:
-            # print('Importing:', modname)
+            print('Importing:', modname)
             module = importlib.import_module(modname)
             modules.append(module)
         except Exception as e:
@@ -306,6 +309,10 @@ if __name__ == '__main__':
     for class_info in module_info.classes:
         print('--- class ---')
         print(f'class: {class_info.name}({', '.join(class_info.base_classes)})')
+        print('--- class_decorators ---')
+        for e in class_info.decorators:
+            print(f'    @{e}')
+
         print('--- class_variables ---')
         for e in class_info.class_variables:
             if e.name.startswith('_'):
