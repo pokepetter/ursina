@@ -22,7 +22,7 @@ class MainMenu(Entity):
         self.load_menu = Entity(parent=self.menu_parent)
         # self.options_menu = Entity(parent=self.menu_parent)
         from ursina.prefabs.options_menu import OptionsMenu
-        self.options_menu = OptionsMenu(parent=camera.ui, enabled=False, save_folder=options_save_folder)
+        self.options_menu = OptionsMenu(parent=self, enabled=False, save_folder=options_save_folder)
 
         self.state_handler = Animator({
             'main_menu': self.main_menu,
@@ -58,12 +58,12 @@ class MainMenu(Entity):
                 for i, e in enumerate(menu.children):
                     e.original_x = e.x
                     e.x += .1
-                    e.animate_x(e.original_x, delay=i * .05, duration=.1, curve=curve.out_quad)
+                    e.animate_x(e.original_x, delay=i * .05, duration=.1, curve=curve.out_quad, ignore_paused=True)
                     e.alpha = 0
-                    e.animate('alpha', target_alpha, delay=i * .05, duration=.1, curve=curve.out_quad)
+                    e.animate('alpha', target_alpha, delay=i * .05, duration=.1, curve=curve.out_quad, ignore_paused=True)
                     if hasattr(e, 'text_entity'):
                         e.text_entity.alpha = 0
-                        e.text_entity.animate('alpha', 1, delay=i * .05, duration=.1)
+                        e.text_entity.animate('alpha', 1, delay=i * .05, duration=.1, ignore_paused=True)
             menu.on_enable = animate_in
 
         self.state_handler.state = 'main_menu'
