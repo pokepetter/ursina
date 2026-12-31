@@ -160,9 +160,10 @@ class Mouse:
                 if self.hovered_entity.on_click:
                     self.hovered_entity.on_click()
 
-                for s in self.hovered_entity.scripts:
-                    if hasattr(s, 'on_click') and s.on_click:
-                        s.on_click()
+                if self.hovered_entity: # check again since on_click can destroy it
+                    for s in self.hovered_entity.scripts or []:
+                        if hasattr(s, 'on_click') and s.on_click:
+                            s.on_click()
 
             # double click
             if time.time() - self.prev_click_time <= self.double_click_distance:
