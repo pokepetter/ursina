@@ -4,7 +4,7 @@ from ursina.ursinamath import sample_gradient
 
 
 class Pipe(Mesh):
-    def __init__(self, base_shape=Quad, origin=(0,0), path=((0,0,0),(0,1,0)), thicknesses=((1,1),), color_gradient=None, look_at=True, cap_ends=True, mode='triangle', **kwargs):
+    def __init__(self, base_shape=Quad, origin=(0,0), path=((0,0,0),(0,1,0)), thicknesses=((1,1),), color_gradient=None, look_at=True, cap_ends=True, open_ended=True, mode='triangle', **kwargs):
         if callable(base_shape):
             base_shape = base_shape()
 
@@ -16,7 +16,7 @@ class Pipe(Mesh):
             raise ValueError(f'base_shape must be Mesh/list/tuple, not {type(base_shape)}')
 
         self.origin = origin
-        self.path = path
+        self.path = path if open_ended else path + [path[0],]
         self.thicknesses = thicknesses
         self.look_at = look_at
         self.cap_ends = cap_ends
@@ -138,11 +138,13 @@ class Pipe(Mesh):
 if __name__ == '__main__':
     app = Ursina()
     # e = Entity(model=Prism(mode='line'))
-    path = [e*5 for e in Circle().vertices]
-    path.append(path[0])
+    path = [e*5 for e in Circle().vertices][:10]
+    # path.append(path[0])
 
     thicknesses = ((1,1), (.5,.5), (.75,.75), (.5,.5), (1,1))
-    e = Entity(model=Pipe(path=path, cap_ends=False, thicknesses=thicknesses), texture='shore')
+    e = Entity(model=Pipe(base_shape=Quad(0), path=path, cap_ends=False),
+        # texture='checkerboard_transparent', texture_scale=Vec2(32,0)
+        )
     color_gradient = [color.magenta, color.cyan.tint(-.5), color.clear]
     color_gradient = color_gradient[::-1]
 
@@ -152,6 +154,9 @@ if __name__ == '__main__':
     # e2 = duplicate(e)
     # e2.x=2
     # e2.color=color.red
+    e.model.generate_normals()
+    from ursina.shaders.normals_shader import normals_shader
+    e.shader = normals_shader
 
     EditorCamera()
     origin = Entity(model='cube', color=color.magenta)
